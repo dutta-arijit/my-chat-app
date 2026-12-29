@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/llChatRow"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:focusable="true"
+    android:foreground="?attr/selectableItemBackground"
     android:orientation="vertical">
 
     <LinearLayout
@@ -13,11 +14,12 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="16dp"
-        android:paddingVertical="11dp">
+        android:paddingVertical="12dp">
 
         <FrameLayout
-            android:layout_width="52dp"
-            android:layout_height="52dp">
+            android:id="@+id/flAvatar"
+            android:layout_width="54dp"
+            android:layout_height="54dp">
 
             <TextView
                 android:id="@+id/tvAvatar"
@@ -27,7 +29,7 @@
                 android:background="@drawable/bg_avatar"
                 android:gravity="center"
                 android:textColor="#FFFFFF"
-                android:textSize="18sp"
+                android:textSize="17sp"
                 android:textStyle="bold" />
 
             <View
@@ -35,6 +37,7 @@
                 android:layout_width="14dp"
                 android:layout_height="14dp"
                 android:layout_gravity="bottom|end"
+                android:layout_margin="1dp"
                 android:background="@drawable/bg_online_dot"
                 android:visibility="gone" />
         </FrameLayout>
@@ -51,6 +54,15 @@
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/ivGroupBadge"
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:layout_marginEnd="5dp"
+                    android:contentDescription="Group"
+                    android:src="@drawable/ic_group"
+                    android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/tvName"
@@ -75,7 +87,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
+                android:layout_marginTop="4dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -99,6 +111,15 @@
                     android:maxLines="1"
                     android:textColor="@color/text_secondary"
                     android:textSize="14sp" />
+
+                <ImageView
+                    android:id="@+id/ivMute"
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:layout_marginStart="6dp"
+                    android:contentDescription="Muted"
+                    android:src="@drawable/ic_mute"
+                    android:visibility="gone" />
 
                 <ImageView
                     android:id="@+id/ivPin"
@@ -129,6 +150,6 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginStart="82dp"
+        android:layout_marginStart="84dp"
         android:background="@color/divider_color" />
 </LinearLayout>

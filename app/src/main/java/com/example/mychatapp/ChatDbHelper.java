@@ -13,75 +13,57 @@ import java.util.Locale;
 
 public class ChatDbHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "mychat.db";
-    private static final int DB_VERSION = 3;
+    private static final int DB_VERSION = 4;
     private static final int[] AVATAR_COLORS = {
-            0xFF008069, 0xFF2B5278, 0xFF6C4AB6, 0xFFB85C38, 0xFF3E6D9C
+            0xFF00896E, 0xFF2B5278, 0xFF6C4AB6, 0xFFB85C38, 0xFF3E6D9C
     };
 
     public static class ChatItem {
         public long id;
-        public String name;
-        public int avatarColor;
-        public String lastMessage;
-        public String lastTime;
-        public boolean isPinned;
-        public int unreadCount;
-        public boolean isOnline;
-        public boolean lastIsSent;
+        public String name, lastMessage, lastTime;
+        public int avatarColor, unreadCount;
+        public boolean isPinned, isOnline, lastIsSent, isMuted, isGroup;
     }
 
     public static class MessageItem {
-        public long id;
-        public long chatId;
-        public String text;
-        public boolean isSent;
-        public String timeText;
-        public String replyToSender;
-        public String replyToText;
-        public String dateLabel;
+        public long id, chatId;
+        public String text, timeText, replyToSender, replyToText, dateLabel, reaction, msgType;
+        public boolean isSent, isEdited;
     }
 
-    public ChatDbHelper(Context context) {
-        super(context, DB_NAME, null, DB_VERSION);
-    }
+    public ChatDbHelper(Context context) { super(context, DB_NAME, null, DB_VERSION); }
 
     @Override
     public void onCreate(SQLiteDatabase db) {
-        db.execSQL("CREATE TABLE chats (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, avatar_color INTEGER NOT NULL, last_message TEXT, last_time TEXT, updated_at INTEGER, is_pinned INTEGER DEFAULT 0, unread_count INTEGER DEFAULT 0, is_online INTEGER DEFAULT 0, last_is_sent INTEGER DEFAULT 0)");
-        db.execSQL("CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, text TEXT NOT NULL, is_sent INTEGER NOT NULL, time_text TEXT NOT NULL, reply_to_sender TEXT, reply_to_text TEXT, date_label TEXT DEFAULT 'Today')");
+        db.execSQL("CREATE TABLE chats (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, avatar_color INTEGER NOT NULL, last_message TEXT, last_time TEXT, updated_at INTEGER, is_pinned INTEGER DEFAULT 0, unread_count INTEGER DEFAULT 0, is_online INTEGER DEFAULT 0, last_is_sent INTEGER DEFAULT 0, is_muted INTEGER DEFAULT 0, is_group INTEGER DEFAULT 0)");
+        db.execSQL("CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, text TEXT NOT NULL, is_sent INTEGER NOT NULL, time_text TEXT NOT NULL, reply_to_sender TEXT, reply_to_text TEXT, date_label TEXT DEFAULT 'Today', reaction TEXT, is_edited INTEGER DEFAULT 0, msg_type TEXT DEFAULT 'text')");
 
         String now = formatTime();
         long t = System.currentTimeMillis();
 
-        long id1 = seedChat(db, "Saved Messages", 0xFF2B5278, "Personal notes ekhane save thakbe.", now, t, 1, 0, 0, 1);
-        seedMsg(db, id1, "Personal notes ekhane save thakbe.", 1, now, "Today");
+        long id1 = seedChat(db, "Saved Messages", 0xFF2B5278, "Personal notes and saved messages", now, t, 1, 0, 0, 1, 0, 0);
+        seedMsg(db, id1, "Personal notes and saved messages", 1, now);
 
-        long id2 = seedChat(db, "Demo Chat", 0xFF008069, "Swipe right kore reply test kore dekho!", now, t - 1000, 0, 2, 1, 0);
-        seedMsg(db, id2, "Hey! Nuton minimal UI kemon lagche?", 0, now, "Today");
-        seedMsg(db, id2, "Swipe right kore reply test kore dekho!", 0, now, "Today");
+        long id2 = seedChat(db, "Puja", 0xFF00896E, "Hi! Nuton UI kemon lagche?", now, t - 1000, 0, 1, 1, 0, 0, 0);
+        seedMsg(db, id2, "Hi! Nuton UI kemon lagche?", 0, now);
+
+        long id3 = seedChat(db, "Weekend Group", 0xFF6C4AB6, "Aajke 8pm-e meet korchi?", now, t - 2000, 0, 2, 1, 0, 1, 1);
+        seedMsg(db, id3, "Aajke 8pm-e meet korchi?", 0, now);
     }
 
-    private long seedChat(SQLiteDatabase db, String name, int color, String lastMsg, String time, long updated, int pinned, int unread, int online, int lastSent) {
+    private long seedChat(SQLiteDatabase db, String name, int color, String lastMsg, String time, long updated, int pinned, int unread, int online, int lastSent, int muted, int group) {
         ContentValues cv = new ContentValues();
-        cv.put("name", name);
-        cv.put("avatar_color", color);
-        cv.put("last_message", lastMsg);
-        cv.put("last_time", time);
-        cv.put("updated_at", updated);
-        cv.put("is_pinned", pinned);
-        cv.put("unread_count", unread);
-        cv.put("is_online", online);
-        cv.put("last_is_sent", lastSent);
+        cv.put("name", name); cv.put("avatar_color", color); cv.put("last_message", lastMsg);
+        cv.put("last_time", time); cv.put("updated_at", updated); cv.put("is_pinned", pinned);
+        cv.put("unread_count", unread); cv.put("is_online", online); cv.put("last_is_sent", lastSent);
+        cv.put("is_muted", muted); cv.put("is_group", group);
         return db.insert("chats", null, cv);
     }
 
-    private void seedMsg(SQLiteDatabase db, long chatId, String text, int isSent, String time, String date) {
+    private void seedMsg(SQLiteDatabase db, long chatId, String text, int isSent, String time) {
         ContentValues m = new ContentValues();
-        m.put("chat_id", chatId);
-        m.put("text", text);
-        m.put("is_sent", isSent);
-        m.put("time_text", time);
-        m.put("date_label", date);
+        m.put("chat_id", chatId); m.put("text", text); m.put("is_sent", isSent);
+        m.put("time_text", time); m.put("date_label", "Today"); m.put("msg_type", "text");
         db.insert("messages", null, m);
     }
 
@@ -98,11 +80,16 @@ public class ChatDbHelper extends SQLiteOpenHelper {
             db.execSQL("ALTER TABLE chats ADD COLUMN last_is_sent INTEGER DEFAULT 0");
             db.execSQL("ALTER TABLE messages ADD COLUMN date_label TEXT DEFAULT 'Today'");
         }
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE chats ADD COLUMN is_muted INTEGER DEFAULT 0");
+            db.execSQL("ALTER TABLE chats ADD COLUMN is_group INTEGER DEFAULT 0");
+            db.execSQL("ALTER TABLE messages ADD COLUMN reaction TEXT");
+            db.execSQL("ALTER TABLE messages ADD COLUMN is_edited INTEGER DEFAULT 0");
+            db.execSQL("ALTER TABLE messages ADD COLUMN msg_type TEXT DEFAULT 'text'");
+        }
     }
 
-    public static String formatTime() {
-        return new SimpleDateFormat("hh:mm a", Locale.getDefault()).format(new Date());
-    }
+    public static String formatTime() { return new SimpleDateFormat("hh:mm a", Locale.getDefault()).format(new Date()); }
 
     public static String getInitials(String name) {
         if (name == null || name.trim().isEmpty()) return "?";
@@ -113,70 +100,55 @@ public class ChatDbHelper extends SQLiteOpenHelper {
 
     public List<ChatItem> searchChats(String query, String filter) {
         List<ChatItem> list = new ArrayList<>();
-        SQLiteDatabase db = getReadableDatabase();
-        StringBuilder sql = new StringBuilder("SELECT id, name, avatar_color, last_message, last_time, is_pinned, unread_count, is_online, last_is_sent FROM chats WHERE 1=1");
+        StringBuilder sql = new StringBuilder("SELECT id, name, avatar_color, last_message, last_time, is_pinned, unread_count, is_online, last_is_sent, is_muted, is_group FROM chats WHERE 1=1");
         List<String> args = new ArrayList<>();
         if ("unread".equals(filter)) sql.append(" AND unread_count > 0");
-        else if ("pinned".equals(filter)) sql.append(" AND is_pinned = 1");
+        else if ("personal".equals(filter)) sql.append(" AND is_group = 0");
+        else if ("groups".equals(filter)) sql.append(" AND is_group = 1");
         if (query != null && !query.trim().isEmpty()) {
             String like = "%" + query.trim() + "%";
             sql.append(" AND (name LIKE ? OR last_message LIKE ?)");
-            args.add(like);
-            args.add(like);
+            args.add(like); args.add(like);
         }
         sql.append(" ORDER BY is_pinned DESC, updated_at DESC");
-        Cursor c = db.rawQuery(sql.toString(), args.toArray(new String[0]));
+        Cursor c = getReadableDatabase().rawQuery(sql.toString(), args.toArray(new String[0]));
         while (c.moveToNext()) {
             ChatItem item = new ChatItem();
-            item.id = c.getLong(0);
-            item.name = c.getString(1);
-            item.avatarColor = c.getInt(2);
-            item.lastMessage = c.getString(3);
-            item.lastTime = c.getString(4);
-            item.isPinned = c.getInt(5) == 1;
-            item.unreadCount = c.getInt(6);
-            item.isOnline = c.getInt(7) == 1;
-            item.lastIsSent = c.getInt(8) == 1;
+            item.id = c.getLong(0); item.name = c.getString(1); item.avatarColor = c.getInt(2);
+            item.lastMessage = c.getString(3); item.lastTime = c.getString(4); item.isPinned = c.getInt(5) == 1;
+            item.unreadCount = c.getInt(6); item.isOnline = c.getInt(7) == 1; item.lastIsSent = c.getInt(8) == 1;
+            item.isMuted = c.getInt(9) == 1; item.isGroup = c.getInt(10) == 1;
             list.add(item);
         }
         c.close();
         return list;
     }
 
-    public ChatItem createChat(String name) {
-        SQLiteDatabase db = getWritableDatabase();
+    public ChatItem createChat(String name, boolean isGroup) {
         int color = AVATAR_COLORS[Math.abs(name.hashCode()) % AVATAR_COLORS.length];
         String now = formatTime();
-        long id = seedChat(db, name, color, "Tap to start chatting", now, System.currentTimeMillis(), 0, 0, 1, 0);
+        long id = seedChat(getWritableDatabase(), name, color, "Tap to start chatting", now, System.currentTimeMillis(), 0, 0, 1, 0, 0, isGroup ? 1 : 0);
         ChatItem item = new ChatItem();
-        item.id = id;
-        item.name = name;
-        item.avatarColor = color;
-        item.lastMessage = "Tap to start chatting";
-        item.lastTime = now;
-        item.isOnline = true;
+        item.id = id; item.name = name; item.avatarColor = color;
+        item.lastMessage = "Tap to start chatting"; item.lastTime = now;
+        item.isOnline = true; item.isGroup = isGroup;
         return item;
     }
 
-    public void setPinned(long chatId, boolean pinned) {
-        ContentValues cv = new ContentValues();
-        cv.put("is_pinned", pinned ? 1 : 0);
-        getWritableDatabase().update("chats", cv, "id = ?", new String[]{String.valueOf(chatId)});
-    }
+    public void setPinned(long id, boolean v) { updateFlag(id, "is_pinned", v ? 1 : 0); }
+    public void setMuted(long id, boolean v) { updateFlag(id, "is_muted", v ? 1 : 0); }
+    public void setUnreadCount(long id, int v) { updateFlag(id, "unread_count", v); }
 
-    public void setUnreadCount(long chatId, int count) {
-        ContentValues cv = new ContentValues();
-        cv.put("unread_count", count);
-        getWritableDatabase().update("chats", cv, "id = ?", new String[]{String.valueOf(chatId)});
+    private void updateFlag(long id, String col, int val) {
+        ContentValues cv = new ContentValues(); cv.put(col, val);
+        getWritableDatabase().update("chats", cv, "id = ?", new String[]{String.valueOf(id)});
     }
 
     public void clearChatMessages(long chatId) {
         SQLiteDatabase db = getWritableDatabase();
         db.delete("messages", "chat_id = ?", new String[]{String.valueOf(chatId)});
         ContentValues cv = new ContentValues();
-        cv.put("last_message", "No messages yet");
-        cv.put("last_time", "");
-        cv.put("last_is_sent", 0);
+        cv.put("last_message", "No messages yet"); cv.put("last_time", ""); cv.put("last_is_sent", 0);
         db.update("chats", cv, "id = ?", new String[]{String.valueOf(chatId)});
     }
 
@@ -188,68 +160,67 @@ public class ChatDbHelper extends SQLiteOpenHelper {
 
     public List<MessageItem> getMessages(long chatId) {
         List<MessageItem> list = new ArrayList<>();
-        Cursor c = getReadableDatabase().rawQuery("SELECT id, chat_id, text, is_sent, time_text, reply_to_sender, reply_to_text, date_label FROM messages WHERE chat_id = ? ORDER BY id ASC", new String[]{String.valueOf(chatId)});
+        Cursor c = getReadableDatabase().rawQuery("SELECT id, chat_id, text, is_sent, time_text, reply_to_sender, reply_to_text, date_label, reaction, is_edited, msg_type FROM messages WHERE chat_id = ? ORDER BY id ASC", new String[]{String.valueOf(chatId)});
         while (c.moveToNext()) {
             MessageItem m = new MessageItem();
-            m.id = c.getLong(0);
-            m.chatId = c.getLong(1);
-            m.text = c.getString(2);
-            m.isSent = c.getInt(3) == 1;
-            m.timeText = c.getString(4);
-            m.replyToSender = c.getString(5);
-            m.replyToText = c.getString(6);
-            m.dateLabel = c.getString(7) != null ? c.getString(7) : "Today";
+            m.id = c.getLong(0); m.chatId = c.getLong(1); m.text = c.getString(2);
+            m.isSent = c.getInt(3) == 1; m.timeText = c.getString(4); m.replyToSender = c.getString(5);
+            m.replyToText = c.getString(6); m.dateLabel = c.getString(7) != null ? c.getString(7) : "Today";
+            m.reaction = c.getString(8); m.isEdited = c.getInt(9) == 1; m.msgType = c.getString(10);
             list.add(m);
         }
         c.close();
         return list;
     }
 
-    public MessageItem insertMessage(long chatId, String text, boolean isSent, String replySender, String replyText) {
+    public MessageItem insertMessage(long chatId, String text, boolean isSent, String replySender, String replyText, String msgType) {
         SQLiteDatabase db = getWritableDatabase();
         String now = formatTime();
         ContentValues m = new ContentValues();
-        m.put("chat_id", chatId);
-        m.put("text", text);
-        m.put("is_sent", isSent ? 1 : 0);
-        m.put("time_text", now);
-        m.put("reply_to_sender", replySender);
-        m.put("reply_to_text", replyText);
-        m.put("date_label", "Today");
+        m.put("chat_id", chatId); m.put("text", text); m.put("is_sent", isSent ? 1 : 0);
+        m.put("time_text", now); m.put("reply_to_sender", replySender); m.put("reply_to_text", replyText);
+        m.put("date_label", "Today"); m.put("msg_type", msgType != null ? msgType : "text");
         long id = db.insert("messages", null, m);
 
         ContentValues upd = new ContentValues();
-        upd.put("last_message", text);
-        upd.put("last_time", now);
-        upd.put("updated_at", System.currentTimeMillis());
-        upd.put("last_is_sent", isSent ? 1 : 0);
+        upd.put("last_message", text); upd.put("last_time", now);
+        upd.put("updated_at", System.currentTimeMillis()); upd.put("last_is_sent", isSent ? 1 : 0);
         db.update("chats", upd, "id = ?", new String[]{String.valueOf(chatId)});
 
         MessageItem item = new MessageItem();
-        item.id = id;
-        item.chatId = chatId;
-        item.text = text;
-        item.isSent = isSent;
-        item.timeText = now;
-        item.replyToSender = replySender;
-        item.replyToText = replyText;
-        item.dateLabel = "Today";
+        item.id = id; item.chatId = chatId; item.text = text; item.isSent = isSent;
+        item.timeText = now; item.replyToSender = replySender; item.replyToText = replyText;
+        item.dateLabel = "Today"; item.msgType = msgType;
         return item;
+    }
+
+    public void editMessage(long msgId, long chatId, String newText) {
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues m = new ContentValues();
+        m.put("text", newText); m.put("is_edited", 1);
+        db.update("messages", m, "id = ?", new String[]{String.valueOf(msgId)});
+        syncLastMessage(db, chatId);
+    }
+
+    public void setReaction(long msgId, String emoji) {
+        ContentValues m = new ContentValues();
+        m.put("reaction", emoji);
+        getWritableDatabase().update("messages", m, "id = ?", new String[]{String.valueOf(msgId)});
     }
 
     public void deleteMessage(long messageId, long chatId) {
         SQLiteDatabase db = getWritableDatabase();
         db.delete("messages", "id = ?", new String[]{String.valueOf(messageId)});
+        syncLastMessage(db, chatId);
+    }
+
+    private void syncLastMessage(SQLiteDatabase db, long chatId) {
         Cursor c = db.rawQuery("SELECT text, time_text, is_sent FROM messages WHERE chat_id = ? ORDER BY id DESC LIMIT 1", new String[]{String.valueOf(chatId)});
         ContentValues upd = new ContentValues();
         if (c.moveToFirst()) {
-            upd.put("last_message", c.getString(0));
-            upd.put("last_time", c.getString(1));
-            upd.put("last_is_sent", c.getInt(2));
+            upd.put("last_message", c.getString(0)); upd.put("last_time", c.getString(1)); upd.put("last_is_sent", c.getInt(2));
         } else {
-            upd.put("last_message", "No messages yet");
-            upd.put("last_time", "");
-            upd.put("last_is_sent", 0);
+            upd.put("last_message", "No messages yet"); upd.put("last_time", ""); upd.put("last_is_sent", 0);
         }
         c.close();
         db.update("chats", upd, "id = ?", new String[]{String.valueOf(chatId)});

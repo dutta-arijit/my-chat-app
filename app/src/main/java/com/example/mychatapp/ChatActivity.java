@@ -6,6 +6,8 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.HapticFeedbackConstants;
@@ -21,123 +23,279 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.List;
+import java.util.Locale;
 
 public class ChatActivity extends AppCompatActivity {
     private ChatDbHelper db;
     private MessageAdapter adapter;
+    private RecyclerView rvMessages;
     private long chatId;
     private String chatName;
-    private boolean isPinned;
-    private LinearLayout llReplyBar;
-    private TextView tvReplySender, tvReplyText;
+    private int avatarColor;
+    private boolean isPinned, isMuted, isOnline, isGroup;
+    private LinearLayout llReplyBar, llEmojiBar, llRecordingBar, llComposer;
+    private TextView tvReplySender, tvReplyText, tvRecTimer;
     private EditText etMessage;
-    private String pendingReplySender = null;
-    private String pendingReplyText = null;
+    private ImageButton btnSendOrMic;
+
+    private String pendingReplySender = null, pendingReplyText = null;
+    private long editingMsgId = -1;
+    private int editingPos = -1;
+    private boolean hasText = false;
+
+    private final Handler recHandler = new Handler(Looper.getMainLooper());
+    private int recSeconds = 0;
+    private final Runnable recTicker = new Runnable() {
+        @Override public void run() {
+            recSeconds++;
+            tvRecTimer.setText(String.format(Locale.getDefault(), "● Recording %d:%02d", recSeconds / 60, recSeconds % 60));
+            recHandler.postDelayed(this, 1000);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_chat);
-
         db = new ChatDbHelper(this);
+
         chatId = getIntent().getLongExtra("chat_id", -1);
         chatName = getIntent().getStringExtra("chat_name");
         if (chatName == null) chatName = "Chat";
-        int avatarColor = getIntent().getIntExtra("avatar_color", 0xFF008069);
+        avatarColor = getIntent().getIntExtra("avatar_color", 0xFF00896E);
         isPinned = getIntent().getBooleanExtra("is_pinned", false);
-        boolean isOnline = getIntent().getBooleanExtra("is_online", true);
+        isMuted = getIntent().getBooleanExtra("is_muted", false);
+        isOnline = getIntent().getBooleanExtra("is_online", true);
+        isGroup = getIntent().getBooleanExtra("is_group", false);
 
         TextView tvAvatar = findViewById(R.id.tvChatAvatar);
         TextView tvName = findViewById(R.id.tvChatName);
         TextView tvStatus = findViewById(R.id.tvChatStatus);
-        RecyclerView rvMessages = findViewById(R.id.rvMessages);
+        View vHeaderOnline = findViewById(R.id.vHeaderOnline);
+        rvMessages = findViewById(R.id.rvMessages);
         ImageButton btnScrollBottom = findViewById(R.id.btnScrollBottom);
         llReplyBar = findViewById(R.id.llReplyBar);
+        llEmojiBar = findViewById(R.id.llEmojiBar);
+        llRecordingBar = findViewById(R.id.llRecordingBar);
+        llComposer = findViewById(R.id.llComposer);
         tvReplySender = findViewById(R.id.tvReplySender);
         tvReplyText = findViewById(R.id.tvReplyText);
+        tvRecTimer = findViewById(R.id.tvRecTimer);
         etMessage = findViewById(R.id.etMessage);
-        ImageButton btnSend = findViewById(R.id.btnSend);
+        btnSendOrMic = findViewById(R.id.btnSendOrMic);
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
-        findViewById(R.id.btnCancelReply).setOnClickListener(v -> clearReply());
+        findViewById(R.id.btnCancelReply).setOnClickListener(v -> clearReplyOrEdit());
         findViewById(R.id.btnMore).setOnClickListener(this::showChatMenu);
+        findViewById(R.id.llChatProfile).setOnClickListener(v -> showProfileSheet());
+        findViewById(R.id.btnAttach).setOnClickListener(v -> showAttachmentSheet());
+        findViewById(R.id.btnEmoji).setOnClickListener(v -> llEmojiBar.setVisibility(llEmojiBar.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
+        findViewById(R.id.btnCancelRec).setOnClickListener(v -> stopRecording(false));
+        findViewById(R.id.btnSendRec).setOnClickListener(v -> stopRecording(true));
+
+        int[] emIds = {R.id.em1, R.id.em2, R.id.em3, R.id.em4, R.id.em5, R.id.em6, R.id.em7, R.id.em8};
+        for (int id : emIds) {
+            TextView tv = findViewById(id);
+            tv.setOnClickListener(v -> etMessage.append(tv.getText()));
+        }
 
         tvName.setText(chatName);
         tvAvatar.setText(ChatDbHelper.getInitials(chatName));
         ((GradientDrawable) tvAvatar.getBackground().mutate()).setColor(avatarColor);
-        tvStatus.setText("Saved Messages".equals(chatName) ? "local storage" : (isOnline ? "online" : "last seen recently"));
+        vHeaderOnline.setVisibility(isOnline && !isGroup ? View.VISIBLE : View.GONE);
+        tvStatus.setText("Saved Messages".equals(chatName) ? "local storage" : (isGroup ? "group chat" : (isOnline ? "online" : "last seen recently")));
 
-        List<ChatDbHelper.MessageItem> messages = db.getMessages(chatId);
         LinearLayoutManager lm = new LinearLayoutManager(this);
         lm.setStackFromEnd(true);
         rvMessages.setLayoutManager(lm);
-        adapter = new MessageAdapter(messages, this::showMessageOptions);
+        adapter = new MessageAdapter(db.getMessages(chatId), this::showMessageActionSheet);
         rvMessages.setAdapter(adapter);
 
         rvMessages.addOnScrollListener(new RecyclerView.OnScrollListener() {
-            @Override
-            public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
-                int lastVisible = lm.findLastVisibleItemPosition();
-                boolean showBtn = adapter.getItemCount() > 0 && lastVisible < adapter.getItemCount() - 2;
-                btnScrollBottom.setVisibility(showBtn ? View.VISIBLE : View.GONE);
+            @Override public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+                btnScrollBottom.setVisibility(adapter.getItemCount() > 0 && lm.findLastVisibleItemPosition() < adapter.getItemCount() - 2 ? View.VISIBLE : View.GONE);
             }
         });
-
-        btnScrollBottom.setOnClickListener(v -> {
-            if (adapter.getItemCount() > 0) rvMessages.smoothScrollToPosition(adapter.getItemCount() - 1);
-        });
-
+        btnScrollBottom.setOnClickListener(v -> { if (adapter.getItemCount() > 0) rvMessages.smoothScrollToPosition(adapter.getItemCount() - 1); });
         rvMessages.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (b < ob && adapter.getItemCount() > 0) {
-                rvMessages.post(() -> rvMessages.scrollToPosition(adapter.getItemCount() - 1));
-            }
+            if (b < ob && adapter.getItemCount() > 0) rvMessages.post(() -> rvMessages.scrollToPosition(adapter.getItemCount() - 1));
         });
 
-        setupSwipeToReply(rvMessages);
+        setupSwipeToReply();
 
-        btnSend.setAlpha(0.45f);
         etMessage.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
-                btnSend.setAlpha(s.toString().trim().isEmpty() ? 0.45f : 1.0f);
+                boolean nowHas = !s.toString().trim().isEmpty();
+                if (nowHas != hasText) {
+                    hasText = nowHas;
+                    btnSendOrMic.animate().scaleX(0.75f).scaleY(0.75f).setDuration(80).withEndAction(() -> {
+                        btnSendOrMic.setImageResource(hasText ? R.drawable.ic_send : R.drawable.ic_mic);
+                        btnSendOrMic.animate().scaleX(1f).scaleY(1f).setDuration(90).start();
+                    }).start();
+                }
             }
             @Override public void afterTextChanged(Editable s) {}
         });
 
-        btnSend.setOnClickListener(v -> {
+        btnSendOrMic.setOnClickListener(v -> {
             String text = etMessage.getText().toString().trim();
-            if (!text.isEmpty()) {
-                ChatDbHelper.MessageItem saved = db.insertMessage(chatId, text, true, pendingReplySender, pendingReplyText);
-                adapter.addMessage(saved);
-                rvMessages.smoothScrollToPosition(adapter.getItemCount() - 1);
+            if (text.isEmpty()) {
+                startRecording();
+                return;
+            }
+            if (editingMsgId != -1) {
+                db.editMessage(editingMsgId, chatId, text);
+                ChatDbHelper.MessageItem item = adapter.getMessageAt(editingPos);
+                item.text = text;
+                item.isEdited = true;
+                adapter.notifyItemChanged(editingPos);
                 etMessage.setText("");
-                clearReply();
+                clearReplyOrEdit();
+            } else {
+                sendLocalMessage(text, "text");
+                etMessage.setText("");
+                clearReplyOrEdit();
             }
         });
+    }
+
+    @Override
+    public void finish() {
+        super.finish();
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        recHandler.removeCallbacks(recTicker);
+    }
+
+    private void sendLocalMessage(String text, String type) {
+        ChatDbHelper.MessageItem saved = db.insertMessage(chatId, text, true, pendingReplySender, pendingReplyText, type);
+        adapter.addMessage(saved);
+        rvMessages.smoothScrollToPosition(adapter.getItemCount() - 1);
+    }
+
+    private void startRecording() {
+        llEmojiBar.setVisibility(View.GONE);
+        llComposer.setVisibility(View.GONE);
+        llRecordingBar.setVisibility(View.VISIBLE);
+        recSeconds = 0;
+        tvRecTimer.setText("● Recording 0:00");
+        recHandler.postDelayed(recTicker, 1000);
+    }
+
+    private void stopRecording(boolean send) {
+        recHandler.removeCallbacks(recTicker);
+        llRecordingBar.setVisibility(View.GONE);
+        llComposer.setVisibility(View.VISIBLE);
+        if (send) {
+            int dur = Math.max(1, recSeconds);
+            sendLocalMessage(String.format(Locale.getDefault(), "🎤 Voice message (%d:%02d)", dur / 60, dur % 60), "voice");
+        }
+    }
+
+    private BottomSheetDialog createStyledSheet(int layoutRes) {
+        BottomSheetDialog sheet = new BottomSheetDialog(this);
+        sheet.setContentView(layoutRes);
+        sheet.setOnShowListener(d -> {
+            View bs = sheet.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bs != null) bs.setBackgroundResource(android.R.color.transparent);
+        });
+        return sheet;
+    }
+
+    private void showAttachmentSheet() {
+        BottomSheetDialog sheet = createStyledSheet(R.layout.sheet_attachments);
+        sheet.findViewById(R.id.attPhoto).setOnClickListener(v -> { sheet.dismiss(); sendLocalMessage("🖼️ Photo · IMG_" + (System.currentTimeMillis() % 9999) + ".jpg", "photo"); });
+        sheet.findViewById(R.id.attDoc).setOnClickListener(v -> { sheet.dismiss(); sendLocalMessage("📄 Document · Notes.pdf", "doc"); });
+        sheet.findViewById(R.id.attVoice).setOnClickListener(v -> { sheet.dismiss(); startRecording(); });
+        sheet.show();
+    }
+
+    private void showProfileSheet() {
+        BottomSheetDialog sheet = createStyledSheet(R.layout.sheet_profile);
+        TextView tvAv = sheet.findViewById(R.id.tvProfAvatar);
+        TextView tvNm = sheet.findViewById(R.id.tvProfName);
+        TextView tvSt = sheet.findViewById(R.id.tvProfStatus);
+        TextView btnPin = sheet.findViewById(R.id.btnProfPin);
+        TextView btnMute = sheet.findViewById(R.id.btnProfMute);
+
+        tvAv.setText(ChatDbHelper.getInitials(chatName));
+        ((GradientDrawable) tvAv.getBackground().mutate()).setColor(avatarColor);
+        tvNm.setText(chatName);
+        tvSt.setText(isGroup ? "Group conversation" : (isOnline ? "online" : "local storage"));
+        btnPin.setText(isPinned ? "Unpin" : "Pin");
+        btnMute.setText(isMuted ? "Unmute" : "Mute");
+
+        btnPin.setOnClickListener(v -> { isPinned = !isPinned; db.setPinned(chatId, isPinned); sheet.dismiss(); Toast.makeText(this, isPinned ? "Pinned" : "Unpinned", Toast.LENGTH_SHORT).show(); });
+        btnMute.setOnClickListener(v -> { isMuted = !isMuted; db.setMuted(chatId, isMuted); sheet.dismiss(); Toast.makeText(this, isMuted ? "Muted" : "Unmuted", Toast.LENGTH_SHORT).show(); });
+        sheet.show();
+    }
+
+    private void showMessageActionSheet(ChatDbHelper.MessageItem msg, int pos) {
+        BottomSheetDialog sheet = createStyledSheet(R.layout.sheet_message_actions);
+        int[] rIds = {R.id.r1, R.id.r2, R.id.r3, R.id.r4, R.id.r5, R.id.r6};
+        for (int id : rIds) {
+            TextView tv = sheet.findViewById(id);
+            tv.setOnClickListener(v -> {
+                String picked = tv.getText().toString();
+                String next = picked.equals(msg.reaction) ? null : picked;
+                db.setReaction(msg.id, next);
+                msg.reaction = next;
+                adapter.notifyItemChanged(pos);
+                sheet.dismiss();
+            });
+        }
+        sheet.findViewById(R.id.actReply).setOnClickListener(v -> { sheet.dismiss(); startReply(msg); });
+        sheet.findViewById(R.id.actCopy).setOnClickListener(v -> {
+            sheet.dismiss();
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) { cm.setPrimaryClip(ClipData.newPlainText("Message", msg.text)); Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show(); }
+        });
+        View actEdit = sheet.findViewById(R.id.actEdit);
+        actEdit.setVisibility(msg.isSent ? View.VISIBLE : View.GONE);
+        actEdit.setOnClickListener(v -> { sheet.dismiss(); startEdit(msg, pos); });
+        sheet.findViewById(R.id.actForward).setOnClickListener(v -> { sheet.dismiss(); showForwardDialog(msg); });
+        sheet.findViewById(R.id.actDelete).setOnClickListener(v -> {
+            sheet.dismiss();
+            db.deleteMessage(msg.id, chatId);
+            adapter.removeMessageAt(pos);
+        });
+        sheet.show();
+    }
+
+    private void showForwardDialog(ChatDbHelper.MessageItem msg) {
+        List<ChatDbHelper.ChatItem> chats = db.searchChats("", "all");
+        String[] names = new String[chats.size()];
+        for (int i = 0; i < chats.size(); i++) names[i] = chats.get(i).name;
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Forward to")
+                .setItems(names, (d, which) -> {
+                    ChatDbHelper.ChatItem target = chats.get(which);
+                    db.insertMessage(target.id, "↪ " + msg.text, true, null, null, "text");
+                    Toast.makeText(this, "Forwarded to " + target.name, Toast.LENGTH_SHORT).show();
+                })
+                .show();
     }
 
     private void showChatMenu(View anchor) {
         PopupMenu popup = new PopupMenu(this, anchor);
         popup.getMenu().add(0, 1, 0, isPinned ? "Unpin chat" : "Pin chat");
-        popup.getMenu().add(0, 2, 1, "Clear chat");
+        popup.getMenu().add(0, 2, 1, isMuted ? "Unmute notifications" : "Mute notifications");
+        popup.getMenu().add(0, 3, 2, "Clear chat");
         popup.setOnMenuItemClickListener(item -> {
-            if (item.getItemId() == 1) {
-                isPinned = !isPinned;
-                db.setPinned(chatId, isPinned);
-                Toast.makeText(this, isPinned ? "Pinned" : "Unpinned", Toast.LENGTH_SHORT).show();
-                return true;
-            } else if (item.getItemId() == 2) {
-                new MaterialAlertDialogBuilder(this)
-                        .setTitle("Clear chat?")
-                        .setMessage("Remove all messages in this chat?")
-                        .setPositiveButton("Clear", (d, w) -> {
-                            db.clearChatMessages(chatId);
-                            adapter.clearAll();
-                        })
-                        .setNegativeButton("Cancel", null)
-                        .show();
+            if (item.getItemId() == 1) { isPinned = !isPinned; db.setPinned(chatId, isPinned); return true; }
+            if (item.getItemId() == 2) { isMuted = !isMuted; db.setMuted(chatId, isMuted); return true; }
+            if (item.getItemId() == 3) {
+                new MaterialAlertDialogBuilder(this).setTitle("Clear chat?").setMessage("Remove all messages?")
+                        .setPositiveButton("Clear", (d, w) -> { db.clearChatMessages(chatId); adapter.clearAll(); })
+                        .setNegativeButton("Cancel", null).show();
                 return true;
             }
             return false;
@@ -145,32 +303,29 @@ public class ChatActivity extends AppCompatActivity {
         popup.show();
     }
 
-    private void setupSwipeToReply(RecyclerView rvMessages) {
+    private void setupSwipeToReply() {
         float maxDx = 72 * getResources().getDisplayMetrics().density;
-        ItemTouchHelper.SimpleCallback callback = new ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.RIGHT) {
-            @Override public boolean onMove(@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder vh, @NonNull RecyclerView.ViewHolder target) { return false; }
-            @Override public float getSwipeThreshold(@NonNull RecyclerView.ViewHolder viewHolder) { return 0.2f; }
-            @Override public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder vh, float dX, float dY, int actionState, boolean isCurrentlyActive) {
-                super.onChildDraw(c, rv, vh, Math.min(dX, maxDx), dY, actionState, isCurrentlyActive);
+        new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.RIGHT) {
+            @Override public boolean onMove(@NonNull RecyclerView r, @NonNull RecyclerView.ViewHolder v, @NonNull RecyclerView.ViewHolder t) { return false; }
+            @Override public float getSwipeThreshold(@NonNull RecyclerView.ViewHolder vh) { return 0.2f; }
+            @Override public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView r, @NonNull RecyclerView.ViewHolder vh, float dX, float dY, int s, boolean a) {
+                super.onChildDraw(c, r, vh, Math.min(dX, maxDx), dY, s, a);
             }
-            @Override public void clearView(@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder vh) {
-                super.clearView(rv, vh);
-                vh.itemView.setTranslationX(0f);
-            }
-            @Override public void onSwiped(@NonNull RecyclerView.ViewHolder vh, int direction) {
+            @Override public void clearView(@NonNull RecyclerView r, @NonNull RecyclerView.ViewHolder vh) { super.clearView(r, vh); vh.itemView.setTranslationX(0f); }
+            @Override public void onSwiped(@NonNull RecyclerView.ViewHolder vh, int dir) {
                 int pos = vh.getBindingAdapterPosition();
                 if (pos != RecyclerView.NO_POSITION) {
                     vh.itemView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                    ChatDbHelper.MessageItem msg = adapter.getMessageAt(pos);
+                    ChatDbHelper.MessageItem m = adapter.getMessageAt(pos);
                     adapter.notifyItemChanged(pos);
-                    startReply(msg);
+                    startReply(m);
                 }
             }
-        };
-        new ItemTouchHelper(callback).attachToRecyclerView(rvMessages);
+        }).attachToRecyclerView(rvMessages);
     }
 
     private void startReply(ChatDbHelper.MessageItem msg) {
+        editingMsgId = -1; editingPos = -1;
         pendingReplySender = msg.isSent ? "You" : chatName;
         pendingReplyText = msg.text;
         tvReplySender.setText(pendingReplySender);
@@ -179,28 +334,20 @@ public class ChatActivity extends AppCompatActivity {
         etMessage.requestFocus();
     }
 
-    private void clearReply() {
-        pendingReplySender = null;
-        pendingReplyText = null;
-        llReplyBar.setVisibility(View.GONE);
+    private void startEdit(ChatDbHelper.MessageItem msg, int pos) {
+        pendingReplySender = null; pendingReplyText = null;
+        editingMsgId = msg.id; editingPos = pos;
+        tvReplySender.setText("Editing message");
+        tvReplyText.setText(msg.text);
+        llReplyBar.setVisibility(View.VISIBLE);
+        etMessage.setText(msg.text);
+        etMessage.setSelection(msg.text.length());
+        etMessage.requestFocus();
     }
 
-    private void showMessageOptions(ChatDbHelper.MessageItem msg, int position) {
-        String[] options = {"Reply", "Copy", "Delete"};
-        new MaterialAlertDialogBuilder(this)
-                .setItems(options, (dialog, which) -> {
-                    if (which == 0) startReply(msg);
-                    else if (which == 1) {
-                        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                        if (cm != null) {
-                            cm.setPrimaryClip(ClipData.newPlainText("Message", msg.text));
-                            Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show();
-                        }
-                    } else if (which == 2) {
-                        db.deleteMessage(msg.id, chatId);
-                        adapter.removeMessageAt(position);
-                    }
-                })
-                .show();
+    private void clearReplyOrEdit() {
+        pendingReplySender = null; pendingReplyText = null;
+        editingMsgId = -1; editingPos = -1;
+        llReplyBar.setVisibility(View.GONE);
     }
 }

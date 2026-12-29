@@ -1,37 +1,43 @@
 package com.example.mychatapp;
 
-import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class MainActivity extends AppCompatActivity {
     private ChatDbHelper db;
     private ChatAdapter adapter;
-    private LinearLayout llHeaderNormal, llHeaderSearch;
+    private LinearLayout llHeaderNormal, llHeaderSelection, llEmpty;
     private EditText etSearch;
     private ImageButton btnClearSearch;
-    private TextView tvEmpty, chipAll, chipUnread, chipPinned;
-    private boolean isSearchOpen = false;
+    private TextView tvSelectCount, chipAll, chipUnread, chipPersonal, chipGroups;
     private String activeFilter = "all";
+    private final Set<Long> selectedIds = new HashSet<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,29 +46,41 @@ public class MainActivity extends AppCompatActivity {
         db = new ChatDbHelper(this);
 
         llHeaderNormal = findViewById(R.id.llHeaderNormal);
-        llHeaderSearch = findViewById(R.id.llHeaderSearch);
+        llHeaderSelection = findViewById(R.id.llHeaderSelection);
+        llEmpty = findViewById(R.id.llEmpty);
         etSearch = findViewById(R.id.etSearch);
         btnClearSearch = findViewById(R.id.btnClearSearch);
-        tvEmpty = findViewById(R.id.tvEmpty);
+        tvSelectCount = findViewById(R.id.tvSelectCount);
         chipAll = findViewById(R.id.chipAll);
         chipUnread = findViewById(R.id.chipUnread);
-        chipPinned = findViewById(R.id.chipPinned);
+        chipPersonal = findViewById(R.id.chipPersonal);
+        chipGroups = findViewById(R.id.chipGroups);
 
         RecyclerView rvChats = findViewById(R.id.rvChats);
         rvChats.setLayoutManager(new LinearLayoutManager(this));
-        adapter = new ChatAdapter(db.searchChats("", activeFilter), this::openChat, this::showChatOptions);
+        adapter = new ChatAdapter(db.searchChats("", activeFilter), new ChatAdapter.Listener() {
+            @Override public void onChatClick(ChatDbHelper.ChatItem chat) {
+                if (!selectedIds.isEmpty()) toggleSelect(chat.id);
+                else openChat(chat);
+            }
+            @Override public void onChatLongClick(ChatDbHelper.ChatItem chat) { toggleSelect(chat.id); }
+            @Override public void onAvatarClick(ChatDbHelper.ChatItem chat) { showProfileSheet(chat); }
+        });
         rvChats.setAdapter(adapter);
+        setupChatSwipes(rvChats);
 
-        FloatingActionButton fab = findViewById(R.id.fabNewChat);
-        fab.setOnClickListener(v -> showNewChatDialog());
-        findViewById(R.id.btnSearch).setOnClickListener(v -> openSearch());
         findViewById(R.id.btnTheme).setOnClickListener(v -> toggleTheme());
-        findViewById(R.id.btnCloseSearch).setOnClickListener(v -> closeSearch());
+        findViewById(R.id.fabNewChat).setOnClickListener(v -> showNewChatSheet());
         btnClearSearch.setOnClickListener(v -> etSearch.setText(""));
+        findViewById(R.id.btnCancelSelect).setOnClickListener(v -> clearSelection());
+        findViewById(R.id.btnSelPin).setOnClickListener(v -> bulkPin());
+        findViewById(R.id.btnSelMute).setOnClickListener(v -> bulkMute());
+        findViewById(R.id.btnSelDelete).setOnClickListener(v -> bulkDelete());
 
         chipAll.setOnClickListener(v -> setFilter("all"));
         chipUnread.setOnClickListener(v -> setFilter("unread"));
-        chipPinned.setOnClickListener(v -> setFilter("pinned"));
+        chipPersonal.setOnClickListener(v -> setFilter("personal"));
+        chipGroups.setOnClickListener(v -> setFilter("groups"));
 
         etSearch.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -75,11 +93,9 @@ public class MainActivity extends AppCompatActivity {
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
-                if (isSearchOpen) closeSearch();
-                else {
-                    setEnabled(false);
-                    getOnBackPressedDispatcher().onBackPressed();
-                }
+                if (!selectedIds.isEmpty()) clearSelection();
+                else if (etSearch.getText().length() > 0) etSearch.setText("");
+                else { setEnabled(false); getOnBackPressedDispatcher().onBackPressed(); }
             }
         });
     }
@@ -90,19 +106,103 @@ public class MainActivity extends AppCompatActivity {
         refreshChats();
     }
 
+    private void setupChatSwipes(RecyclerView rv) {
+        Paint paint = new Paint();
+        Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        textPaint.setColor(Color.WHITE);
+        textPaint.setTextSize(36f);
+        textPaint.setFakeBoldText(true);
+
+        ItemTouchHelper.SimpleCallback cb = new ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT) {
+            @Override public int getSwipeDirs(@NonNull RecyclerView r, @NonNull RecyclerView.ViewHolder vh) {
+                return selectedIds.isEmpty() ? super.getSwipeDirs(r, vh) : 0;
+            }
+            @Override public boolean onMove(@NonNull RecyclerView r, @NonNull RecyclerView.ViewHolder v, @NonNull RecyclerView.ViewHolder t) { return false; }
+            @Override public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView r, @NonNull RecyclerView.ViewHolder vh, float dX, float dY, int state, boolean active) {
+                View v = vh.itemView;
+                if (dX > 0) {
+                    paint.setColor(0xFF00B894);
+                    c.drawRect(v.getLeft(), v.getTop(), v.getLeft() + dX, v.getBottom(), paint);
+                    if (dX > 90) c.drawText("Pin", v.getLeft() + 48, v.getTop() + (v.getHeight() / 2f) + 12, textPaint);
+                } else if (dX < 0) {
+                    paint.setColor(0xFFEF4444);
+                    c.drawRect(v.getRight() + dX, v.getTop(), v.getRight(), v.getBottom(), paint);
+                    if (-dX > 120) c.drawText("Delete", v.getRight() - 160, v.getTop() + (v.getHeight() / 2f) + 12, textPaint);
+                }
+                super.onChildDraw(c, r, vh, dX, dY, state, active);
+            }
+            @Override public void onSwiped(@NonNull RecyclerView.ViewHolder vh, int dir) {
+                int pos = vh.getBindingAdapterPosition();
+                if (pos == RecyclerView.NO_POSITION) return;
+                ChatDbHelper.ChatItem chat = adapter.getItem(pos);
+                adapter.notifyItemChanged(pos);
+                if (dir == ItemTouchHelper.RIGHT) {
+                    db.setPinned(chat.id, !chat.isPinned);
+                    Toast.makeText(MainActivity.this, chat.isPinned ? "Unpinned" : "Pinned", Toast.LENGTH_SHORT).show();
+                    refreshChats();
+                } else {
+                    new MaterialAlertDialogBuilder(MainActivity.this)
+                            .setTitle("Delete chat?")
+                            .setMessage("Delete \"" + chat.name + "\" and all messages?")
+                            .setPositiveButton("Delete", (d, w) -> { db.deleteChat(chat.id); refreshChats(); })
+                            .setNegativeButton("Cancel", null)
+                            .show();
+                }
+            }
+        };
+        new ItemTouchHelper(cb).attachToRecyclerView(rv);
+    }
+
+    private void toggleSelect(long id) {
+        if (selectedIds.contains(id)) selectedIds.remove(id); else selectedIds.add(id);
+        boolean active = !selectedIds.isEmpty();
+        llHeaderSelection.setVisibility(active ? View.VISIBLE : View.GONE);
+        llHeaderNormal.setVisibility(active ? View.GONE : View.VISIBLE);
+        tvSelectCount.setText(selectedIds.size() + " selected");
+        adapter.setSelectedIds(selectedIds);
+    }
+
+    private void clearSelection() {
+        selectedIds.clear();
+        llHeaderSelection.setVisibility(View.GONE);
+        llHeaderNormal.setVisibility(View.VISIBLE);
+        adapter.setSelectedIds(selectedIds);
+    }
+
+    private void bulkPin() {
+        for (long id : selectedIds) db.setPinned(id, true);
+        clearSelection(); refreshChats();
+    }
+
+    private void bulkMute() {
+        for (long id : selectedIds) db.setMuted(id, true);
+        clearSelection(); refreshChats();
+    }
+
+    private void bulkDelete() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Delete " + selectedIds.size() + " chats?")
+                .setPositiveButton("Delete", (d, w) -> {
+                    for (long id : selectedIds) db.deleteChat(id);
+                    clearSelection(); refreshChats();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
     private void toggleTheme() {
         SharedPreferences prefs = getSharedPreferences("chat_prefs", MODE_PRIVATE);
         boolean nextDark = !prefs.getBoolean("is_dark", true);
         prefs.edit().putBoolean("is_dark", nextDark).apply();
-        AppCompatDelegate.setDefaultNightMode(
-                nextDark ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
+        AppCompatDelegate.setDefaultNightMode(nextDark ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
     }
 
     private void setFilter(String filter) {
         activeFilter = filter;
         styleChip(chipAll, "all".equals(filter));
         styleChip(chipUnread, "unread".equals(filter));
-        styleChip(chipPinned, "pinned".equals(filter));
+        styleChip(chipPersonal, "personal".equals(filter));
+        styleChip(chipGroups, "groups".equals(filter));
         refreshChats();
     }
 
@@ -112,29 +212,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void refreshChats() {
-        String q = isSearchOpen ? etSearch.getText().toString() : "";
-        List<ChatDbHelper.ChatItem> items = db.searchChats(q, activeFilter);
+        List<ChatDbHelper.ChatItem> items = db.searchChats(etSearch.getText().toString(), activeFilter);
         adapter.updateData(items);
-        tvEmpty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
-    }
-
-    private void openSearch() {
-        isSearchOpen = true;
-        llHeaderNormal.setVisibility(View.GONE);
-        llHeaderSearch.setVisibility(View.VISIBLE);
-        etSearch.requestFocus();
-        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-        if (imm != null) imm.showSoftInput(etSearch, InputMethodManager.SHOW_IMPLICIT);
-    }
-
-    private void closeSearch() {
-        isSearchOpen = false;
-        etSearch.setText("");
-        llHeaderSearch.setVisibility(View.GONE);
-        llHeaderNormal.setVisibility(View.VISIBLE);
-        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-        if (imm != null) imm.hideSoftInputFromWindow(etSearch.getWindowToken(), 0);
-        refreshChats();
+        llEmpty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     private void openChat(ChatDbHelper.ChatItem chat) {
@@ -144,55 +224,62 @@ public class MainActivity extends AppCompatActivity {
         intent.putExtra("chat_name", chat.name);
         intent.putExtra("avatar_color", chat.avatarColor);
         intent.putExtra("is_pinned", chat.isPinned);
+        intent.putExtra("is_muted", chat.isMuted);
         intent.putExtra("is_online", chat.isOnline);
+        intent.putExtra("is_group", chat.isGroup);
         startActivity(intent);
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
     }
 
-    private void showChatOptions(ChatDbHelper.ChatItem chat) {
-        String pinLabel = chat.isPinned ? "Unpin chat" : "Pin chat";
-        String unreadLabel = chat.unreadCount > 0 ? "Mark as read" : "Mark as unread";
-        String[] opts = {pinLabel, unreadLabel, "Delete chat"};
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(chat.name)
-                .setItems(opts, (d, which) -> {
-                    if (which == 0) {
-                        db.setPinned(chat.id, !chat.isPinned);
-                        refreshChats();
-                    } else if (which == 1) {
-                        db.setUnreadCount(chat.id, chat.unreadCount > 0 ? 0 : 1);
-                        refreshChats();
-                    } else if (which == 2) {
-                        db.deleteChat(chat.id);
-                        refreshChats();
-                    }
-                })
-                .show();
+    private BottomSheetDialog createStyledSheet(int layoutRes) {
+        BottomSheetDialog sheet = new BottomSheetDialog(this);
+        sheet.setContentView(layoutRes);
+        sheet.setOnShowListener(d -> {
+            View bs = sheet.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bs != null) bs.setBackgroundResource(android.R.color.transparent);
+        });
+        return sheet;
     }
 
-    private void showNewChatDialog() {
-        EditText input = new EditText(this);
-        input.setHint("Contact name");
-        input.setTextColor(ContextCompat.getColor(this, R.color.text_primary));
-        input.setHintTextColor(ContextCompat.getColor(this, R.color.text_secondary));
-        input.setSingleLine(true);
+    private void showNewChatSheet() {
+        BottomSheetDialog sheet = createStyledSheet(R.layout.sheet_new_chat);
+        TextView btnPersonal = sheet.findViewById(R.id.btnTypePersonal);
+        TextView btnGroup = sheet.findViewById(R.id.btnTypeGroup);
+        EditText etName = sheet.findViewById(R.id.etNewChatName);
+        TextView btnCreate = sheet.findViewById(R.id.btnCreateChat);
+        final boolean[] isGroup = {false};
 
-        FrameLayout container = new FrameLayout(this);
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
-        container.setPadding(pad, pad / 2, pad, 0);
-        container.addView(input);
+        btnPersonal.setOnClickListener(v -> { isGroup[0] = false; styleChip(btnPersonal, true); styleChip(btnGroup, false); etName.setHint("Contact name..."); });
+        btnGroup.setOnClickListener(v -> { isGroup[0] = true; styleChip(btnPersonal, false); styleChip(btnGroup, true); etName.setHint("Group name..."); });
+        btnCreate.setOnClickListener(v -> {
+            String name = etName.getText().toString().trim();
+            if (!name.isEmpty()) {
+                sheet.dismiss();
+                ChatDbHelper.ChatItem created = db.createChat(name, isGroup[0]);
+                refreshChats();
+                openChat(created);
+            }
+        });
+        sheet.show();
+    }
 
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("New Chat")
-                .setView(container)
-                .setPositiveButton("Start", (dialog, which) -> {
-                    String name = input.getText().toString().trim();
-                    if (!name.isEmpty()) {
-                        ChatDbHelper.ChatItem created = db.createChat(name);
-                        refreshChats();
-                        openChat(created);
-                    }
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+    private void showProfileSheet(ChatDbHelper.ChatItem chat) {
+        BottomSheetDialog sheet = createStyledSheet(R.layout.sheet_profile);
+        TextView tvAv = sheet.findViewById(R.id.tvProfAvatar);
+        TextView tvNm = sheet.findViewById(R.id.tvProfName);
+        TextView tvSt = sheet.findViewById(R.id.tvProfStatus);
+        TextView btnPin = sheet.findViewById(R.id.btnProfPin);
+        TextView btnMute = sheet.findViewById(R.id.btnProfMute);
+
+        tvAv.setText(ChatDbHelper.getInitials(chat.name));
+        ((GradientDrawable) tvAv.getBackground().mutate()).setColor(chat.avatarColor);
+        tvNm.setText(chat.name);
+        tvSt.setText(chat.isGroup ? "Group conversation" : (chat.isOnline ? "online" : "local storage"));
+        btnPin.setText(chat.isPinned ? "Unpin" : "Pin");
+        btnMute.setText(chat.isMuted ? "Unmute" : "Mute");
+
+        btnPin.setOnClickListener(v -> { db.setPinned(chat.id, !chat.isPinned); sheet.dismiss(); refreshChats(); });
+        btnMute.setOnClickListener(v -> { db.setMuted(chat.id, !chat.isMuted); sheet.dismiss(); refreshChats(); });
+        sheet.show();
     }
 }

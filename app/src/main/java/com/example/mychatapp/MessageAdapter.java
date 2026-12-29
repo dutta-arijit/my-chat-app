@@ -16,6 +16,7 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
     private static final int TYPE_SENT = 1;
     private final List<ChatDbHelper.MessageItem> messages;
     private final OnMessageLongClickListener longClickListener;
+    private int animatePos = -1;
 
     public MessageAdapter(List<ChatDbHelper.MessageItem> messages, OnMessageLongClickListener longClickListener) {
         this.messages = messages;
@@ -29,43 +30,53 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
     @Override
     public MsgViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         int layout = (viewType == TYPE_SENT) ? R.layout.item_message_sent : R.layout.item_message_received;
-        View v = LayoutInflater.from(parent.getContext()).inflate(layout, parent, false);
-        return new MsgViewHolder(v);
+        return new MsgViewHolder(LayoutInflater.from(parent.getContext()).inflate(layout, parent, false));
     }
 
     @Override
-    public void onBindViewHolder(@NonNull MsgViewHolder holder, int position) {
-        holder.itemView.setTranslationX(0f);
+    public void onBindViewHolder(@NonNull MsgViewHolder h, int position) {
+        h.itemView.setTranslationX(0f);
         ChatDbHelper.MessageItem msg = messages.get(position);
         boolean isFirstOfDate = (position == 0) || !msg.dateLabel.equals(messages.get(position - 1).dateLabel);
-        boolean sameSenderAsPrev = (position > 0) && !isFirstOfDate && (messages.get(position - 1).isSent == msg.isSent);
+        boolean samePrev = (position > 0) && !isFirstOfDate && (messages.get(position - 1).isSent == msg.isSent);
 
-        if (isFirstOfDate) {
-            holder.tvDatePill.setVisibility(View.VISIBLE);
-            holder.tvDatePill.setText(msg.dateLabel);
-        } else {
-            holder.tvDatePill.setVisibility(View.GONE);
-        }
+        h.tvDatePill.setVisibility(isFirstOfDate ? View.VISIBLE : View.GONE);
+        if (isFirstOfDate) h.tvDatePill.setText(msg.dateLabel);
 
-        if (msg.isSent) {
-            holder.llBubble.setBackgroundResource(sameSenderAsPrev ? R.drawable.bg_bubble_sent_mid : R.drawable.bg_bubble_sent);
-        } else {
-            holder.llBubble.setBackgroundResource(sameSenderAsPrev ? R.drawable.bg_bubble_received_mid : R.drawable.bg_bubble_received);
-        }
+        if (msg.isSent) h.llBubble.setBackgroundResource(samePrev ? R.drawable.bg_bubble_sent_mid : R.drawable.bg_bubble_sent);
+        else h.llBubble.setBackgroundResource(samePrev ? R.drawable.bg_bubble_received_mid : R.drawable.bg_bubble_received);
 
-        holder.tvMsgText.setText(msg.text);
-        holder.tvMsgTime.setText(msg.timeText);
+        h.tvMsgText.setText(msg.text);
+        h.tvMsgTime.setText(msg.timeText);
+        h.tvEdited.setVisibility(msg.isEdited ? View.VISIBLE : View.GONE);
 
         if (msg.replyToText != null && !msg.replyToText.isEmpty()) {
-            holder.llQuoteBox.setVisibility(View.VISIBLE);
-            holder.tvQuoteSender.setText(msg.replyToSender != null ? msg.replyToSender : "Reply");
-            holder.tvQuoteText.setText(msg.replyToText);
+            h.llQuoteBox.setVisibility(View.VISIBLE);
+            h.tvQuoteSender.setText(msg.replyToSender != null ? msg.replyToSender : "Reply");
+            h.tvQuoteText.setText(msg.replyToText);
         } else {
-            holder.llQuoteBox.setVisibility(View.GONE);
+            h.llQuoteBox.setVisibility(View.GONE);
         }
 
-        holder.itemView.setOnLongClickListener(v -> {
-            int pos = holder.getBindingAdapterPosition();
+        if (msg.reaction != null && !msg.reaction.isEmpty()) {
+            h.tvReaction.setVisibility(View.VISIBLE);
+            h.tvReaction.setText(msg.reaction);
+        } else {
+            h.tvReaction.setVisibility(View.GONE);
+        }
+
+        if (position == animatePos) {
+            h.llBubble.setAlpha(0f);
+            h.llBubble.setTranslationY(24f);
+            h.llBubble.animate().alpha(1f).translationY(0f).setDuration(190).start();
+            animatePos = -1;
+        } else {
+            h.llBubble.setAlpha(1f);
+            h.llBubble.setTranslationY(0f);
+        }
+
+        h.itemView.setOnLongClickListener(v -> {
+            int pos = h.getBindingAdapterPosition();
             if (pos != RecyclerView.NO_POSITION) longClickListener.onMessageLongClick(messages.get(pos), pos);
             return true;
         });
@@ -74,17 +85,18 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
     @Override
     public int getItemCount() { return messages.size(); }
 
-    public ChatDbHelper.MessageItem getMessageAt(int position) { return messages.get(position); }
+    public ChatDbHelper.MessageItem getMessageAt(int pos) { return messages.get(pos); }
 
     public void addMessage(ChatDbHelper.MessageItem msg) {
         messages.add(msg);
-        notifyItemInserted(messages.size() - 1);
+        animatePos = messages.size() - 1;
+        notifyItemInserted(animatePos);
     }
 
-    public void removeMessageAt(int position) {
-        messages.remove(position);
-        notifyItemRemoved(position);
-        if (position < messages.size()) notifyItemChanged(position);
+    public void removeMessageAt(int pos) {
+        messages.remove(pos);
+        notifyItemRemoved(pos);
+        if (pos < messages.size()) notifyItemChanged(pos);
     }
 
     public void clearAll() {
@@ -93,18 +105,20 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
     }
 
     static class MsgViewHolder extends RecyclerView.ViewHolder {
-        TextView tvDatePill, tvQuoteSender, tvQuoteText, tvMsgText, tvMsgTime;
+        TextView tvDatePill, tvQuoteSender, tvQuoteText, tvMsgText, tvEdited, tvMsgTime, tvReaction;
         LinearLayout llBubble, llQuoteBox;
 
-        MsgViewHolder(@NonNull View itemView) {
-            super(itemView);
-            tvDatePill = itemView.findViewById(R.id.tvDatePill);
-            llBubble = itemView.findViewById(R.id.llBubble);
-            llQuoteBox = itemView.findViewById(R.id.llQuoteBox);
-            tvQuoteSender = itemView.findViewById(R.id.tvQuoteSender);
-            tvQuoteText = itemView.findViewById(R.id.tvQuoteText);
-            tvMsgText = itemView.findViewById(R.id.tvMsgText);
-            tvMsgTime = itemView.findViewById(R.id.tvMsgTime);
+        MsgViewHolder(@NonNull View v) {
+            super(v);
+            tvDatePill = v.findViewById(R.id.tvDatePill);
+            llBubble = v.findViewById(R.id.llBubble);
+            llQuoteBox = v.findViewById(R.id.llQuoteBox);
+            tvQuoteSender = v.findViewById(R.id.tvQuoteSender);
+            tvQuoteText = v.findViewById(R.id.tvQuoteText);
+            tvMsgText = v.findViewById(R.id.tvMsgText);
+            tvEdited = v.findViewById(R.id.tvEdited);
+            tvMsgTime = v.findViewById(R.id.tvMsgTime);
+            tvReaction = v.findViewById(R.id.tvReaction);
         }
     }
 }
