@@ -5,6 +5,8 @@
     <color name="surface_elevated">#1F2C34</color>
     <color name="bubble_sent">#005C4B</color>
     <color name="bubble_received">#1F2C34</color>
+    <color name="quote_bg_sent">#004A3C</color>
+    <color name="quote_bg_received">#182229</color>
     <color name="accent_green">#00A884</color>
     <color name="text_primary">#E9EDEF</color>
     <color name="text_secondary">#8696A0</color>

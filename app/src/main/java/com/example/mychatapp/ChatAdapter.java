@@ -5,23 +5,22 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
-
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
-
 import java.util.List;
 
 public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.ChatViewHolder> {
-    public interface OnChatClickListener {
-        void onChatClick(ChatDbHelper.ChatItem chat);
-    }
+    public interface OnChatClickListener { void onChatClick(ChatDbHelper.ChatItem chat); }
+    public interface OnChatLongClickListener { void onChatLongClick(ChatDbHelper.ChatItem chat); }
 
     private List<ChatDbHelper.ChatItem> chats;
-    private final OnChatClickListener listener;
+    private final OnChatClickListener clickListener;
+    private final OnChatLongClickListener longClickListener;
 
-    public ChatAdapter(List<ChatDbHelper.ChatItem> chats, OnChatClickListener listener) {
+    public ChatAdapter(List<ChatDbHelper.ChatItem> chats, OnChatClickListener clickListener, OnChatLongClickListener longClickListener) {
         this.chats = chats;
-        this.listener = listener;
+        this.clickListener = clickListener;
+        this.longClickListener = longClickListener;
     }
 
     public void updateData(List<ChatDbHelper.ChatItem> newChats) {
@@ -42,21 +41,21 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.ChatViewHolder
         holder.tvAvatar.setText(ChatDbHelper.getInitials(chat.name));
         GradientDrawable bg = (GradientDrawable) holder.tvAvatar.getBackground().mutate();
         bg.setColor(chat.avatarColor);
-
         holder.tvName.setText(chat.name);
         holder.tvLastMsg.setText(chat.lastMessage);
         holder.tvTime.setText(chat.lastTime);
-        holder.itemView.setOnClickListener(v -> listener.onChatClick(chat));
+        holder.itemView.setOnClickListener(v -> clickListener.onChatClick(chat));
+        holder.itemView.setOnLongClickListener(v -> {
+            longClickListener.onChatLongClick(chat);
+            return true;
+        });
     }
 
     @Override
-    public int getItemCount() {
-        return chats.size();
-    }
+    public int getItemCount() { return chats.size(); }
 
     static class ChatViewHolder extends RecyclerView.ViewHolder {
         TextView tvAvatar, tvName, tvLastMsg, tvTime;
-
         ChatViewHolder(@NonNull View itemView) {
             super(itemView);
             tvAvatar = itemView.findViewById(R.id.tvAvatar);
