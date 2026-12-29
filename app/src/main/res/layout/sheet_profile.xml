@@ -8,12 +8,15 @@
     android:padding="22dp">
 
     <View android:layout_width="38dp" android:layout_height="4dp" android:layout_marginBottom="16dp" android:background="@color/text_secondary" />
-    <TextView android:id="@+id/tvProfAvatar" android:layout_width="70dp" android:layout_height="70dp" android:background="@drawable/bg_avatar" android:gravity="center" android:textColor="#FFFFFF" android:textSize="26sp" android:textStyle="bold" />
-    <TextView android:id="@+id/tvProfName" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textColor="@color/text_primary" android:textSize="20sp" android:textStyle="bold" />
-    <TextView android:id="@+id/tvProfStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="@color/accent_green" android:textSize="13sp" />
+    <TextView android:id="@+id/tvProfAvatar" android:layout_width="68dp" android:layout_height="68dp" android:background="@drawable/bg_avatar" android:gravity="center" android:textColor="#FFFFFF" android:textSize="25sp" android:textStyle="bold" />
+    <TextView android:id="@+id/tvProfName" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textColor="@color/text_primary" android:textSize="19sp" android:textStyle="bold" />
+    <TextView android:id="@+id/tvProfStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:textColor="@color/accent_green" android:textSize="13sp" />
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:orientation="horizontal">
-        <TextView android:id="@+id/btnProfPin" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:background="@drawable/bg_search_box" android:gravity="center" android:text="Pin" android:textColor="@color/text_primary" android:textSize="14sp" android:textStyle="bold" />
-        <TextView android:id="@+id/btnProfMute" android:layout_width="0dp" android:layout_height="42dp" android:layout_marginStart="10dp" android:layout_weight="1" android:background="@drawable/bg_search_box" android:gravity="center" android:text="Mute" android:textColor="@color/text_primary" android:textSize="14sp" android:textStyle="bold" />
+        <TextView android:id="@+id/btnProfPin" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:background="@drawable/bg_search_box" android:gravity="center" android:text="Pin" android:textColor="@color/text_primary" android:textSize="13.5sp" android:textStyle="bold" />
+        <TextView android:id="@+id/btnProfMute" android:layout_width="0dp" android:layout_height="42dp" android:layout_marginStart="8dp" android:layout_weight="1" android:background="@drawable/bg_search_box" android:gravity="center" android:text="Mute" android:textColor="@color/text_primary" android:textSize="13.5sp" android:textStyle="bold" />
+        <TextView android:id="@+id/btnProfArchive" android:layout_width="0dp" android:layout_height="42dp" android:layout_marginStart="8dp" android:layout_weight="1" android:background="@drawable/bg_search_box" android:gravity="center" android:text="Archive" android:textColor="@color/text_primary" android:textSize="13.5sp" android:textStyle="bold" />
     </LinearLayout>
+
+    <TextView android:id="@+id/btnProfMedia" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="10dp" android:background="@drawable/bg_search_box" android:gravity="center" android:text="🖼️  Shared Media &amp; Files" android:textColor="@color/accent_green" android:textSize="13.5sp" android:textStyle="bold" />
 </LinearLayout>

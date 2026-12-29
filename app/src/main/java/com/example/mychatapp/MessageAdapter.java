@@ -1,5 +1,6 @@
 package com.example.mychatapp;
 
+import android.graphics.drawable.GradientDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -8,6 +9,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 import java.util.List;
+import java.util.Objects;
 
 public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewHolder> {
     public interface OnMessageLongClickListener { void onMessageLongClick(ChatDbHelper.MessageItem msg, int position); }
@@ -15,11 +17,13 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
     private static final int TYPE_RECEIVED = 0;
     private static final int TYPE_SENT = 1;
     private final List<ChatDbHelper.MessageItem> messages;
+    private final boolean isGroup;
     private final OnMessageLongClickListener longClickListener;
     private int animatePos = -1;
 
-    public MessageAdapter(List<ChatDbHelper.MessageItem> messages, OnMessageLongClickListener longClickListener) {
+    public MessageAdapter(List<ChatDbHelper.MessageItem> messages, boolean isGroup, OnMessageLongClickListener longClickListener) {
         this.messages = messages;
+        this.isGroup = isGroup;
         this.longClickListener = longClickListener;
     }
 
@@ -38,13 +42,42 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
         h.itemView.setTranslationX(0f);
         ChatDbHelper.MessageItem msg = messages.get(position);
         boolean isFirstOfDate = (position == 0) || !msg.dateLabel.equals(messages.get(position - 1).dateLabel);
-        boolean samePrev = (position > 0) && !isFirstOfDate && (messages.get(position - 1).isSent == msg.isSent);
+        boolean sameSenderPrev = false;
+        if (position > 0 && !isFirstOfDate) {
+            ChatDbHelper.MessageItem prev = messages.get(position - 1);
+            if (prev.isSent == msg.isSent) {
+                sameSenderPrev = msg.isSent || !isGroup || Objects.equals(prev.senderName, msg.senderName);
+            }
+        }
 
         h.tvDatePill.setVisibility(isFirstOfDate ? View.VISIBLE : View.GONE);
         if (isFirstOfDate) h.tvDatePill.setText(msg.dateLabel);
 
-        if (msg.isSent) h.llBubble.setBackgroundResource(samePrev ? R.drawable.bg_bubble_sent_mid : R.drawable.bg_bubble_sent);
-        else h.llBubble.setBackgroundResource(samePrev ? R.drawable.bg_bubble_received_mid : R.drawable.bg_bubble_received);
+        if (msg.isSent) {
+            h.llBubble.setBackgroundResource(sameSenderPrev ? R.drawable.bg_bubble_sent_mid : R.drawable.bg_bubble_sent);
+        } else {
+            h.llBubble.setBackgroundResource(sameSenderPrev ? R.drawable.bg_bubble_received_mid : R.drawable.bg_bubble_received);
+            if (h.tvSenderAvatar != null && h.tvSenderName != null) {
+                if (isGroup) {
+                    String sName = (msg.senderName != null && !msg.senderName.isEmpty()) ? msg.senderName : "Member";
+                    int sColor = ChatDbHelper.colorForName(sName);
+                    if (!sameSenderPrev) {
+                        h.tvSenderAvatar.setVisibility(View.VISIBLE);
+                        h.tvSenderAvatar.setText(ChatDbHelper.getInitials(sName));
+                        ((GradientDrawable) h.tvSenderAvatar.getBackground().mutate()).setColor(sColor);
+                        h.tvSenderName.setVisibility(View.VISIBLE);
+                        h.tvSenderName.setText(sName);
+                        h.tvSenderName.setTextColor(sColor);
+                    } else {
+                        h.tvSenderAvatar.setVisibility(View.INVISIBLE);
+                        h.tvSenderName.setVisibility(View.GONE);
+                    }
+                } else {
+                    h.tvSenderAvatar.setVisibility(View.GONE);
+                    h.tvSenderName.setVisibility(View.GONE);
+                }
+            }
+        }
 
         h.tvMsgText.setText(msg.text);
         h.tvMsgTime.setText(msg.timeText);
@@ -67,8 +100,8 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
 
         if (position == animatePos) {
             h.llBubble.setAlpha(0f);
-            h.llBubble.setTranslationY(24f);
-            h.llBubble.animate().alpha(1f).translationY(0f).setDuration(190).start();
+            h.llBubble.setTranslationY(22f);
+            h.llBubble.animate().alpha(1f).translationY(0f).setDuration(180).start();
             animatePos = -1;
         } else {
             h.llBubble.setAlpha(1f);
@@ -105,12 +138,14 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
     }
 
     static class MsgViewHolder extends RecyclerView.ViewHolder {
-        TextView tvDatePill, tvQuoteSender, tvQuoteText, tvMsgText, tvEdited, tvMsgTime, tvReaction;
+        TextView tvDatePill, tvSenderAvatar, tvSenderName, tvQuoteSender, tvQuoteText, tvMsgText, tvEdited, tvMsgTime, tvReaction;
         LinearLayout llBubble, llQuoteBox;
 
         MsgViewHolder(@NonNull View v) {
             super(v);
             tvDatePill = v.findViewById(R.id.tvDatePill);
+            tvSenderAvatar = v.findViewById(R.id.tvSenderAvatar);
+            tvSenderName = v.findViewById(R.id.tvSenderName);
             llBubble = v.findViewById(R.id.llBubble);
             llQuoteBox = v.findViewById(R.id.llQuoteBox);
             tvQuoteSender = v.findViewById(R.id.tvQuoteSender);

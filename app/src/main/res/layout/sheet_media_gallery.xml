@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_sheet"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <View android:layout_width="38dp" android:layout_height="4dp" android:layout_gravity="center_horizontal" android:layout_marginBottom="14dp" android:background="@color/text_secondary" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Shared Media &amp; Files" android:textColor="@color/text_primary" android:textSize="18sp" android:textStyle="bold" />
+    <TextView android:id="@+id/tvMediaEmpty" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:paddingVertical="28dp" android:text="No photos, documents or voice notes yet.\nTap + in chat to share media." android:textColor="@color/text_secondary" android:textSize="13.5sp" android:visibility="gone" />
+    <LinearLayout android:id="@+id/llMediaList" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="vertical" />
+</LinearLayout>
