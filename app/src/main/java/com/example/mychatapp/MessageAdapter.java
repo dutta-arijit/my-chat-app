@@ -37,6 +37,22 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
     public void onBindViewHolder(@NonNull MsgViewHolder holder, int position) {
         holder.itemView.setTranslationX(0f);
         ChatDbHelper.MessageItem msg = messages.get(position);
+        boolean isFirstOfDate = (position == 0) || !msg.dateLabel.equals(messages.get(position - 1).dateLabel);
+        boolean sameSenderAsPrev = (position > 0) && !isFirstOfDate && (messages.get(position - 1).isSent == msg.isSent);
+
+        if (isFirstOfDate) {
+            holder.tvDatePill.setVisibility(View.VISIBLE);
+            holder.tvDatePill.setText(msg.dateLabel);
+        } else {
+            holder.tvDatePill.setVisibility(View.GONE);
+        }
+
+        if (msg.isSent) {
+            holder.llBubble.setBackgroundResource(sameSenderAsPrev ? R.drawable.bg_bubble_sent_mid : R.drawable.bg_bubble_sent);
+        } else {
+            holder.llBubble.setBackgroundResource(sameSenderAsPrev ? R.drawable.bg_bubble_received_mid : R.drawable.bg_bubble_received);
+        }
+
         holder.tvMsgText.setText(msg.text);
         holder.tvMsgTime.setText(msg.timeText);
 
@@ -68,13 +84,22 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
     public void removeMessageAt(int position) {
         messages.remove(position);
         notifyItemRemoved(position);
+        if (position < messages.size()) notifyItemChanged(position);
+    }
+
+    public void clearAll() {
+        messages.clear();
+        notifyDataSetChanged();
     }
 
     static class MsgViewHolder extends RecyclerView.ViewHolder {
-        LinearLayout llQuoteBox;
-        TextView tvQuoteSender, tvQuoteText, tvMsgText, tvMsgTime;
+        TextView tvDatePill, tvQuoteSender, tvQuoteText, tvMsgText, tvMsgTime;
+        LinearLayout llBubble, llQuoteBox;
+
         MsgViewHolder(@NonNull View itemView) {
             super(itemView);
+            tvDatePill = itemView.findViewById(R.id.tvDatePill);
+            llBubble = itemView.findViewById(R.id.llBubble);
             llQuoteBox = itemView.findViewById(R.id.llQuoteBox);
             tvQuoteSender = itemView.findViewById(R.id.tvQuoteSender);
             tvQuoteText = itemView.findViewById(R.id.tvQuoteText);

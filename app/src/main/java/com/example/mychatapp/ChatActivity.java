@@ -13,6 +13,7 @@ import android.view.View;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
@@ -28,6 +29,7 @@ public class ChatActivity extends AppCompatActivity {
     private MessageAdapter adapter;
     private long chatId;
     private String chatName;
+    private boolean isPinned;
     private LinearLayout llReplyBar;
     private TextView tvReplySender, tvReplyText;
     private EditText etMessage;
@@ -44,27 +46,28 @@ public class ChatActivity extends AppCompatActivity {
         chatName = getIntent().getStringExtra("chat_name");
         if (chatName == null) chatName = "Chat";
         int avatarColor = getIntent().getIntExtra("avatar_color", 0xFF008069);
+        isPinned = getIntent().getBooleanExtra("is_pinned", false);
+        boolean isOnline = getIntent().getBooleanExtra("is_online", true);
 
-        ImageButton btnBack = findViewById(R.id.btnBack);
         TextView tvAvatar = findViewById(R.id.tvChatAvatar);
         TextView tvName = findViewById(R.id.tvChatName);
         TextView tvStatus = findViewById(R.id.tvChatStatus);
         RecyclerView rvMessages = findViewById(R.id.rvMessages);
+        ImageButton btnScrollBottom = findViewById(R.id.btnScrollBottom);
         llReplyBar = findViewById(R.id.llReplyBar);
         tvReplySender = findViewById(R.id.tvReplySender);
         tvReplyText = findViewById(R.id.tvReplyText);
-        ImageButton btnCancelReply = findViewById(R.id.btnCancelReply);
         etMessage = findViewById(R.id.etMessage);
         ImageButton btnSend = findViewById(R.id.btnSend);
 
-        btnBack.setOnClickListener(v -> finish());
-        btnCancelReply.setOnClickListener(v -> clearReply());
+        findViewById(R.id.btnBack).setOnClickListener(v -> finish());
+        findViewById(R.id.btnCancelReply).setOnClickListener(v -> clearReply());
+        findViewById(R.id.btnMore).setOnClickListener(this::showChatMenu);
 
         tvName.setText(chatName);
         tvAvatar.setText(ChatDbHelper.getInitials(chatName));
-        GradientDrawable bg = (GradientDrawable) tvAvatar.getBackground().mutate();
-        bg.setColor(avatarColor);
-        tvStatus.setText("Saved Messages".equals(chatName) ? "local storage" : "online");
+        ((GradientDrawable) tvAvatar.getBackground().mutate()).setColor(avatarColor);
+        tvStatus.setText("Saved Messages".equals(chatName) ? "local storage" : (isOnline ? "online" : "last seen recently"));
 
         List<ChatDbHelper.MessageItem> messages = db.getMessages(chatId);
         LinearLayoutManager lm = new LinearLayoutManager(this);
@@ -72,6 +75,19 @@ public class ChatActivity extends AppCompatActivity {
         rvMessages.setLayoutManager(lm);
         adapter = new MessageAdapter(messages, this::showMessageOptions);
         rvMessages.setAdapter(adapter);
+
+        rvMessages.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+                int lastVisible = lm.findLastVisibleItemPosition();
+                boolean showBtn = adapter.getItemCount() > 0 && lastVisible < adapter.getItemCount() - 2;
+                btnScrollBottom.setVisibility(showBtn ? View.VISIBLE : View.GONE);
+            }
+        });
+
+        btnScrollBottom.setOnClickListener(v -> {
+            if (adapter.getItemCount() > 0) rvMessages.smoothScrollToPosition(adapter.getItemCount() - 1);
+        });
 
         rvMessages.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (b < ob && adapter.getItemCount() > 0) {
@@ -100,6 +116,33 @@ public class ChatActivity extends AppCompatActivity {
                 clearReply();
             }
         });
+    }
+
+    private void showChatMenu(View anchor) {
+        PopupMenu popup = new PopupMenu(this, anchor);
+        popup.getMenu().add(0, 1, 0, isPinned ? "Unpin chat" : "Pin chat");
+        popup.getMenu().add(0, 2, 1, "Clear chat");
+        popup.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == 1) {
+                isPinned = !isPinned;
+                db.setPinned(chatId, isPinned);
+                Toast.makeText(this, isPinned ? "Pinned" : "Unpinned", Toast.LENGTH_SHORT).show();
+                return true;
+            } else if (item.getItemId() == 2) {
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle("Clear chat?")
+                        .setMessage("Remove all messages in this chat?")
+                        .setPositiveButton("Clear", (d, w) -> {
+                            db.clearChatMessages(chatId);
+                            adapter.clearAll();
+                        })
+                        .setNegativeButton("Cancel", null)
+                        .show();
+                return true;
+            }
+            return false;
+        });
+        popup.show();
     }
 
     private void setupSwipeToReply(RecyclerView rvMessages) {

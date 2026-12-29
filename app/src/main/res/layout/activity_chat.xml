@@ -2,18 +2,18 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_dark"
+    android:background="@color/bg_chat"
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="60dp"
-        android:background="@color/surface_dark"
-        android:elevation="4dp"
+        android:background="@color/surface_bar"
+        android:elevation="2dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="8dp">
+        android:paddingHorizontal="6dp">
 
         <ImageButton
             android:id="@+id/btnBack"
@@ -27,7 +27,7 @@
             android:id="@+id/tvChatAvatar"
             android:layout_width="38dp"
             android:layout_height="38dp"
-            android:layout_marginStart="4dp"
+            android:layout_marginStart="2dp"
             android:background="@drawable/bg_avatar"
             android:gravity="center"
             android:textColor="#FFFFFF"
@@ -59,21 +59,46 @@
                 android:textColor="@color/accent_green"
                 android:textSize="12sp" />
         </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btnMore"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Menu"
+            android:src="@drawable/ic_more" />
     </LinearLayout>
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rvMessages"
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:clipToPadding="false"
-        android:paddingVertical="10dp" />
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvMessages"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingVertical="10dp" />
+
+        <ImageButton
+            android:id="@+id/btnScrollBottom"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="14dp"
+            android:background="@drawable/bg_scroll_btn"
+            android:contentDescription="Scroll Down"
+            android:elevation="3dp"
+            android:src="@drawable/ic_arrow_down"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <LinearLayout
         android:id="@+id/llReplyBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/surface_dark"
+        android:background="@color/surface_bar"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="12dp"
@@ -136,6 +161,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:background="@drawable/bg_input_pill"
+            android:elevation="1dp"
             android:hint="Message"
             android:inputType="textCapSentences|textMultiLine"
             android:maxLines="4"
@@ -153,6 +179,7 @@
             android:layout_marginStart="8dp"
             android:background="@drawable/bg_circle_accent"
             android:contentDescription="Send"
+            android:elevation="2dp"
             android:src="@drawable/ic_send" />
     </LinearLayout>
 </LinearLayout>
