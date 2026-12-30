@@ -40,8 +40,7 @@ public class ChatDbHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, text TEXT NOT NULL, is_sent INTEGER NOT NULL, time_text TEXT NOT NULL, sender_name TEXT, reply_to_sender TEXT, reply_to_text TEXT, date_label TEXT DEFAULT 'Today', reaction TEXT, is_edited INTEGER DEFAULT 0, msg_type TEXT DEFAULT 'text', media_uri TEXT, is_focused INTEGER DEFAULT 0, created_at INTEGER DEFAULT 0)");
         createIndexes(db);
 
-        long nowMs = System.currentTimeMillis();
-        long yestMs = nowMs - 86400000L;
+        long nowMs = System.currentTimeMillis(), yestMs = nowMs - 86400000L;
         String now = formatTime(nowMs);
 
         long id1 = seedChat(db, "Personal Vault", 0xFF00B894, "Private notes, links & focused items", now, nowMs, 1, 0, 0, 1, 0, 0);
@@ -169,10 +168,7 @@ public class ChatDbHelper extends SQLiteOpenHelper {
     public void setPinnedMsgId(long chatId, long msgId) { ContentValues cv = new ContentValues(); cv.put("pinned_msg_id", msgId); getWritableDatabase().update("chats", cv, "id = ?", new String[]{String.valueOf(chatId)}); }
     public long getPinnedMsgId(long chatId) { Cursor c = getReadableDatabase().rawQuery("SELECT pinned_msg_id FROM chats WHERE id = ?", new String[]{String.valueOf(chatId)}); long id = c.moveToFirst() ? c.getLong(0) : -1; c.close(); return id; }
 
-    private void cleanupMediaFile(String path) {
-        if (path != null && path.startsWith("/")) { try { File f = new File(path); if (f.exists()) f.delete(); } catch (Exception ignored) {} }
-    }
-
+    private void cleanupMediaFile(String path) { if (path != null && path.startsWith("/")) { try { File f = new File(path); if (f.exists()) f.delete(); } catch (Exception ignored) {} } }
     private void cleanupChatMedia(SQLiteDatabase db, long chatId) {
         Cursor c = db.rawQuery("SELECT media_uri FROM messages WHERE chat_id = ? AND msg_type = 'photo'", new String[]{String.valueOf(chatId)});
         while (c.moveToNext()) cleanupMediaFile(c.getString(0));
@@ -207,10 +203,10 @@ public class ChatDbHelper extends SQLiteOpenHelper {
             MessageItem m = new MessageItem();
             m.id = c.getLong(0); m.chatId = c.getLong(1); m.text = c.getString(2); m.isSent = c.getInt(3) == 1;
             m.timeText = c.getString(4); m.senderName = c.getString(5); m.replyToSender = c.getString(6);
-            m.replyToText = c.getString(7); String storedDate = c.getString(8);
+            m.replyToText = c.getString(7); String sd = c.getString(8);
             m.reaction = c.getString(9); m.isEdited = c.getInt(10) == 1; m.msgType = c.getString(11);
             m.mediaUri = c.getString(12); m.isFocused = c.getInt(13) == 1; m.createdAt = c.getLong(14);
-            m.dateLabel = m.createdAt > 0 ? formatDateLabel(m.createdAt) : (storedDate != null ? storedDate : "Today");
+            m.dateLabel = m.createdAt > 0 ? formatDateLabel(m.createdAt) : (sd != null ? sd : "Today");
             list.add(m);
         }
         c.close(); return list;
@@ -220,8 +216,7 @@ public class ChatDbHelper extends SQLiteOpenHelper {
         List<MessageItem> list = new ArrayList<>();
         Cursor c = getReadableDatabase().rawQuery("SELECT id, text, time_text, msg_type, media_uri, date_label, created_at FROM messages WHERE chat_id = ? AND msg_type != 'text' ORDER BY id DESC", new String[]{String.valueOf(chatId)});
         while (c.moveToNext()) {
-            MessageItem m = new MessageItem();
-            m.id = c.getLong(0); m.text = c.getString(1); m.timeText = c.getString(2);
+            MessageItem m = new MessageItem(); m.id = c.getLong(0); m.text = c.getString(1); m.timeText = c.getString(2);
             m.msgType = c.getString(3); m.mediaUri = c.getString(4); m.createdAt = c.getLong(6);
             m.dateLabel = m.createdAt > 0 ? formatDateLabel(m.createdAt) : (c.getString(5) != null ? c.getString(5) : "Today");
             list.add(m);
@@ -258,10 +253,8 @@ public class ChatDbHelper extends SQLiteOpenHelper {
         try {
             Cursor c = db.rawQuery("SELECT media_uri FROM messages WHERE id = ? AND msg_type = 'photo'", new String[]{String.valueOf(messageId)});
             if (c.moveToFirst()) cleanupMediaFile(c.getString(0));
-            c.close();
-            db.delete("messages", "id = ?", new String[]{String.valueOf(messageId)});
-            syncLastMessage(db, chatId);
-            db.setTransactionSuccessful();
+            c.close(); db.delete("messages", "id = ?", new String[]{String.valueOf(messageId)});
+            syncLastMessage(db, chatId); db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
     }
 
@@ -271,130 +264,9 @@ public class ChatDbHelper extends SQLiteOpenHelper {
             for (long id : ids) {
                 Cursor c = db.rawQuery("SELECT media_uri FROM messages WHERE id = ? AND msg_type = 'photo'", new String[]{String.valueOf(id)});
                 if (c.moveToFirst()) cleanupMediaFile(c.getString(0));
-                c.close();
-                db.delete("messages", "id = ?", new String[]{String.valueOf(id)});
+                c.close(); db.delete("messages", "id = ?", new String[]{String.valueOf(id)});
             }
-            syncLastMessage(db, chatId);
-            db.setTransactionSuccessful();
-        } finally { db.endTransaction(); }
-    }
-
-    private void syncLastMessage(SQLiteDatabase db, long chatId) {
-        Cursor c = db.rawQuery("SELECT text, time_text, is_sent, msg_type FROM messages WHERE chat_id = ? ORDER BY id DESC LIMIT 1", new String[]{String.valueOf(chatId)});
-        ContentValues upd = new ContentValues();
-        if (c.moveToFirst()) { upd.put("last_message", "photo".equals(c.getString(3)) ? "🖼️ Photo" : c.getString(0)); upd.put("last_time", c.getString(1)); upd.put("last_is_sent", c.getInt(2)); }
-        else { upd.put("last_message", "No messages yet"); upd.put("last_time", ""); upd.put("last_is_sent", 0); }
-        c.close(); db.update("chats", upd, "id = ?", new String[]{String.valueOf(chatId)});
-    }
-}
-
-    private void cleanupMediaFile(String path) {
-        if (path != null && path.startsWith("/")) { try { File f = new File(path); if (f.exists()) f.delete(); } catch (Exception ignored) {} }
-    }
-
-    private void cleanupChatMedia(SQLiteDatabase db, long chatId) {
-        Cursor c = db.rawQuery("SELECT media_uri FROM messages WHERE chat_id = ? AND msg_type = 'photo'", new String[]{String.valueOf(chatId)});
-        while (c.moveToNext()) cleanupMediaFile(c.getString(0));
-        c.close();
-    }
-
-    public void clearChatMessages(long chatId) {
-        SQLiteDatabase db = getWritableDatabase(); db.beginTransaction();
-        try {
-            cleanupChatMedia(db, chatId);
-            db.delete("messages", "chat_id = ?", new String[]{String.valueOf(chatId)});
-            ContentValues cv = new ContentValues(); cv.put("last_message", "No messages yet"); cv.put("last_time", ""); cv.put("last_is_sent", 0); cv.put("pinned_msg_id", -1);
-            db.update("chats", cv, "id = ?", new String[]{String.valueOf(chatId)});
-            db.setTransactionSuccessful();
-        } finally { db.endTransaction(); }
-    }
-
-    public void deleteChat(long chatId) {
-        SQLiteDatabase db = getWritableDatabase(); db.beginTransaction();
-        try {
-            cleanupChatMedia(db, chatId);
-            db.delete("messages", "chat_id = ?", new String[]{String.valueOf(chatId)});
-            db.delete("chats", "id = ?", new String[]{String.valueOf(chatId)});
-            db.setTransactionSuccessful();
-        } finally { db.endTransaction(); }
-    }
-
-    public List<MessageItem> getMessages(long chatId) {
-        List<MessageItem> list = new ArrayList<>();
-        Cursor c = getReadableDatabase().rawQuery("SELECT id, chat_id, text, is_sent, time_text, sender_name, reply_to_sender, reply_to_text, date_label, reaction, is_edited, msg_type, media_uri, is_focused, created_at FROM messages WHERE chat_id = ? ORDER BY id ASC", new String[]{String.valueOf(chatId)});
-        while (c.moveToNext()) {
-            MessageItem m = new MessageItem();
-            m.id = c.getLong(0); m.chatId = c.getLong(1); m.text = c.getString(2); m.isSent = c.getInt(3) == 1;
-            m.timeText = c.getString(4); m.senderName = c.getString(5); m.replyToSender = c.getString(6);
-            m.replyToText = c.getString(7); String storedDate = c.getString(8);
-            m.reaction = c.getString(9); m.isEdited = c.getInt(10) == 1; m.msgType = c.getString(11);
-            m.mediaUri = c.getString(12); m.isFocused = c.getInt(13) == 1; m.createdAt = c.getLong(14);
-            m.dateLabel = m.createdAt > 0 ? formatDateLabel(m.createdAt) : (storedDate != null ? storedDate : "Today");
-            list.add(m);
-        }
-        c.close(); return list;
-    }
-
-    public List<MessageItem> getMediaMessages(long chatId) {
-        List<MessageItem> list = new ArrayList<>();
-        Cursor c = getReadableDatabase().rawQuery("SELECT id, text, time_text, msg_type, media_uri, date_label, created_at FROM messages WHERE chat_id = ? AND msg_type != 'text' ORDER BY id DESC", new String[]{String.valueOf(chatId)});
-        while (c.moveToNext()) {
-            MessageItem m = new MessageItem();
-            m.id = c.getLong(0); m.text = c.getString(1); m.timeText = c.getString(2);
-            m.msgType = c.getString(3); m.mediaUri = c.getString(4); m.createdAt = c.getLong(6);
-            m.dateLabel = m.createdAt > 0 ? formatDateLabel(m.createdAt) : (c.getString(5) != null ? c.getString(5) : "Today");
-            list.add(m);
-        }
-        c.close(); return list;
-    }
-
-    public List<MessageItem> getFocusedMessages(long chatId) {
-        List<MessageItem> list = new ArrayList<>();
-        Cursor c = getReadableDatabase().rawQuery("SELECT id, text, time_text, sender_name FROM messages WHERE chat_id = ? AND is_focused = 1 ORDER BY id DESC", new String[]{String.valueOf(chatId)});
-        while (c.moveToNext()) { MessageItem m = new MessageItem(); m.id = c.getLong(0); m.text = c.getString(1); m.timeText = c.getString(2); m.senderName = c.getString(3); list.add(m); }
-        c.close(); return list;
-    }
-
-    public MessageItem insertMessage(long chatId, String text, boolean isSent, String senderName, String replySender, String replyText, String msgType, String mediaUri) {
-        SQLiteDatabase db = getWritableDatabase(); long nowMs = System.currentTimeMillis(); String now = formatTime(nowMs);
-        long id = seedMsg(db, chatId, text, isSent ? 1 : 0, senderName, replySender, replyText, now, null, msgType != null ? msgType : "text", mediaUri, 0, nowMs);
-        ContentValues upd = new ContentValues(); upd.put("last_message", "photo".equals(msgType) ? "🖼️ Photo" : text);
-        upd.put("last_time", now); upd.put("updated_at", nowMs); upd.put("last_is_sent", isSent ? 1 : 0);
-        db.update("chats", upd, "id = ?", new String[]{String.valueOf(chatId)});
-        MessageItem item = new MessageItem();
-        item.id = id; item.chatId = chatId; item.text = text; item.isSent = isSent; item.senderName = senderName;
-        item.timeText = now; item.replyToSender = replySender; item.replyToText = replyText;
-        item.createdAt = nowMs; item.dateLabel = formatDateLabel(nowMs); item.msgType = msgType; item.mediaUri = mediaUri;
-        return item;
-    }
-
-    public void editMessage(long msgId, long chatId, String newText) { SQLiteDatabase db = getWritableDatabase(); ContentValues m = new ContentValues(); m.put("text", newText); m.put("is_edited", 1); db.update("messages", m, "id = ?", new String[]{String.valueOf(msgId)}); syncLastMessage(db, chatId); }
-    public void setReaction(long msgId, String emoji) { ContentValues m = new ContentValues(); m.put("reaction", emoji); getWritableDatabase().update("messages", m, "id = ?", new String[]{String.valueOf(msgId)}); }
-    public void setFocused(long msgId, boolean focused) { ContentValues m = new ContentValues(); m.put("is_focused", focused ? 1 : 0); getWritableDatabase().update("messages", m, "id = ?", new String[]{String.valueOf(msgId)}); }
-
-    public void deleteMessage(long messageId, long chatId) {
-        SQLiteDatabase db = getWritableDatabase(); db.beginTransaction();
-        try {
-            Cursor c = db.rawQuery("SELECT media_uri FROM messages WHERE id = ? AND msg_type = 'photo'", new String[]{String.valueOf(messageId)});
-            if (c.moveToFirst()) cleanupMediaFile(c.getString(0));
-            c.close();
-            db.delete("messages", "id = ?", new String[]{String.valueOf(messageId)});
-            syncLastMessage(db, chatId);
-            db.setTransactionSuccessful();
-        } finally { db.endTransaction(); }
-    }
-
-    public void deleteMessages(Set<Long> ids, long chatId) {
-        SQLiteDatabase db = getWritableDatabase(); db.beginTransaction();
-        try {
-            for (long id : ids) {
-                Cursor c = db.rawQuery("SELECT media_uri FROM messages WHERE id = ? AND msg_type = 'photo'", new String[]{String.valueOf(id)});
-                if (c.moveToFirst()) cleanupMediaFile(c.getString(0));
-                c.close();
-                db.delete("messages", "id = ?", new String[]{String.valueOf(id)});
-            }
-            syncLastMessage(db, chatId);
-            db.setTransactionSuccessful();
+            syncLastMessage(db, chatId); db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
     }
 
