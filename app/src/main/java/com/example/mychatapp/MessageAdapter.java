@@ -16,15 +16,19 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import java.io.File;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewHolder> {
     public interface Listener {
         void onLongClick(ChatDbHelper.MessageItem msg, int pos);
         void onDoubleTap(ChatDbHelper.MessageItem msg, int pos);
+        void onToggleSelect(ChatDbHelper.MessageItem msg, int pos);
         void onQuoteClick(String quoteText);
         void onPhotoClick(String path);
     }
@@ -32,6 +36,7 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
     private static final int TYPE_RECEIVED = 0, TYPE_SENT = 1;
     private static final LruCache<String, Bitmap> IMG_CACHE = new LruCache<>(16);
     private final List<ChatDbHelper.MessageItem> messages;
+    private final Set<Long> selectedIds = new HashSet<>();
     private final boolean isGroup;
     private final Listener listener;
     private float fontSizeSp = 15f;
@@ -43,6 +48,8 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
     public MessageAdapter(List<ChatDbHelper.MessageItem> messages, boolean isGroup, float fontSizeSp, Listener listener) {
         this.messages = messages; this.isGroup = isGroup; this.fontSizeSp = fontSizeSp; this.listener = listener;
     }
+
+    public void setSelectedIds(Set<Long> ids) { selectedIds.clear(); selectedIds.addAll(ids); notifyDataSetChanged(); }
 
     public void flashPosition(int pos) {
         highlightPos = pos; notifyItemChanged(pos);
@@ -71,7 +78,10 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
             if (prev.isSent == msg.isSent) samePrev = msg.isSent || !isGroup || Objects.equals(prev.senderName, msg.senderName);
         }
 
-        h.llRowRoot.setBackgroundColor(position == highlightPos ? 0x332684FF : Color.TRANSPARENT);
+        if (selectedIds.contains(msg.id)) h.llRowRoot.setBackgroundColor(ContextCompat.getColor(h.itemView.getContext(), R.color.row_selected));
+        else if (position == highlightPos) h.llRowRoot.setBackgroundColor(0x332684FF);
+        else h.llRowRoot.setBackgroundColor(Color.TRANSPARENT);
+
         h.tvDatePill.setVisibility(isFirstDate ? View.VISIBLE : View.GONE);
         if (isFirstDate) h.tvDatePill.setText(msg.dateLabel);
 
@@ -99,7 +109,10 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
             Bitmap bmp = IMG_CACHE.get(msg.mediaUri);
             if (bmp == null) { bmp = BitmapFactory.decodeFile(msg.mediaUri); if (bmp != null) IMG_CACHE.put(msg.mediaUri, bmp); }
             h.ivPhoto.setImageBitmap(bmp);
-            h.ivPhoto.setOnClickListener(v -> listener.onPhotoClick(msg.mediaUri));
+            h.ivPhoto.setOnClickListener(v -> {
+                if (!selectedIds.isEmpty()) { int p = h.getBindingAdapterPosition(); if (p != RecyclerView.NO_POSITION) listener.onToggleSelect(messages.get(p), p); }
+                else listener.onPhotoClick(msg.mediaUri);
+            });
             h.tvMsgText.setVisibility("Photo".equals(msg.text) ? View.GONE : View.VISIBLE);
         } else { h.ivPhoto.setVisibility(View.GONE); h.tvMsgText.setVisibility(isVoice ? View.GONE : View.VISIBLE); }
 
@@ -134,12 +147,21 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
         } else { h.llBubble.setAlpha(1f); h.llBubble.setScaleX(1f); h.llBubble.setScaleY(1f); h.llBubble.setTranslationY(0f); }
 
         h.llBubble.setOnClickListener(v -> {
+            int pos = h.getBindingAdapterPosition(); if (pos == RecyclerView.NO_POSITION) return;
+            if (!selectedIds.isEmpty()) { listener.onToggleSelect(messages.get(pos), pos); return; }
             long now = System.currentTimeMillis();
-            if (now - h.lastTapTime < 280) { int pos = h.getBindingAdapterPosition(); if (pos != RecyclerView.NO_POSITION) listener.onDoubleTap(messages.get(pos), pos); h.lastTapTime = 0; }
+            if (now - h.lastTapTime < 280) { listener.onDoubleTap(messages.get(pos), pos); h.lastTapTime = 0; }
             else h.lastTapTime = now;
         });
-
-        h.llBubble.setOnLongClickListener(v -> { int pos = h.getBindingAdapterPosition(); if (pos != RecyclerView.NO_POSITION) listener.onLongClick(messages.get(pos), pos); return true; });
+        h.llRowRoot.setOnClickListener(v -> {
+            if (!selectedIds.isEmpty()) { int pos = h.getBindingAdapterPosition(); if (pos != RecyclerView.NO_POSITION) listener.onToggleSelect(messages.get(pos), pos); }
+        });
+        h.llBubble.setOnLongClickListener(v -> {
+            int pos = h.getBindingAdapterPosition(); if (pos == RecyclerView.NO_POSITION) return true;
+            if (!selectedIds.isEmpty()) listener.onToggleSelect(messages.get(pos), pos);
+            else listener.onLongClick(messages.get(pos), pos);
+            return true;
+        });
     }
 
     private void toggleVoicePlay(long id) {
@@ -154,6 +176,7 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
     public ChatDbHelper.MessageItem getMessageAt(int pos) { return messages.get(pos); }
     public void addMessage(ChatDbHelper.MessageItem msg) { messages.add(msg); animatePos = messages.size() - 1; notifyItemInserted(animatePos); }
     public void removeMessageAt(int pos) { messages.remove(pos); notifyItemRemoved(pos); if (pos < messages.size()) notifyItemChanged(pos); }
+    public void removeMessagesByIds(Set<Long> ids) { messages.removeIf(m -> ids.contains(m.id)); notifyDataSetChanged(); }
     public void clearAll() { messages.clear(); notifyDataSetChanged(); }
 
     static class MsgViewHolder extends RecyclerView.ViewHolder {

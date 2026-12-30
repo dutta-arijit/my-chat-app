@@ -285,7 +285,7 @@ public class MainActivity extends AppCompatActivity {
         btnPin.setOnClickListener(v -> { db.setPinned(chat.id, !chat.isPinned); sheet.dismiss(); refreshChats(); });
         btnMute.setOnClickListener(v -> { db.setMuted(chat.id, !chat.isMuted); sheet.dismiss(); refreshChats(); });
         btnArch.setOnClickListener(v -> { db.setArchived(chat.id, !chat.isArchived); sheet.dismiss(); refreshChats(); });
-        sheet.findViewById(R.id.btnProfMedia).setOnClickListener(v -> { sheet.dismiss(); showMediaGallery(chat.id); });
+        sheet.findViewById(R.id.btnProfMedia).setOnClickListener(v -> { sheet.dismiss(); MediaGalleryHelper.show(this, db, chat.id); });
         sheet.show();
     }
 

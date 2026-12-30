@@ -7,7 +7,17 @@
     android:padding="20dp">
 
     <View android:layout_width="38dp" android:layout_height="4dp" android:layout_gravity="center_horizontal" android:layout_marginBottom="14dp" android:background="@color/text_secondary" />
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Shared Media &amp; Files" android:textColor="@color/text_primary" android:textSize="18sp" android:textStyle="bold" />
-    <TextView android:id="@+id/tvMediaEmpty" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:paddingVertical="28dp" android:text="No photos, documents or voice notes yet.\nTap + in chat to share media." android:textColor="@color/text_secondary" android:textSize="13.5sp" android:visibility="gone" />
-    <LinearLayout android:id="@+id/llMediaList" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="vertical" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Shared Media" android:textColor="@color/text_primary" android:textSize="18sp" android:textStyle="bold" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="horizontal">
+        <TextView android:id="@+id/tabMedia" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:background="@drawable/bg_chip_active" android:gravity="center" android:text="Media" android:textColor="@color/chip_text_active" android:textSize="13sp" android:textStyle="bold" />
+        <TextView android:id="@+id/tabFiles" android:layout_width="0dp" android:layout_height="34dp" android:layout_marginStart="8dp" android:layout_weight="1" android:background="@drawable/bg_chip" android:gravity="center" android:text="Files" android:textColor="@color/text_secondary" android:textSize="13sp" android:textStyle="bold" />
+        <TextView android:id="@+id/tabVoice" android:layout_width="0dp" android:layout_height="34dp" android:layout_marginStart="8dp" android:layout_weight="1" android:background="@drawable/bg_chip" android:gravity="center" android:text="Voice" android:textColor="@color/text_secondary" android:textSize="13sp" android:textStyle="bold" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/tvMediaEmpty" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:paddingVertical="30dp" android:text="Nothing shared here yet." android:textColor="@color/text_secondary" android:textSize="13.5sp" android:visibility="gone" />
+
+    <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:maxHeight="340dp">
+        <LinearLayout android:id="@+id/llMediaList" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+    </androidx.core.widget.NestedScrollView>
 </LinearLayout>

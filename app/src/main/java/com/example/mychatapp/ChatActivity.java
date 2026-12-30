@@ -4,6 +4,7 @@ import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -19,19 +20,19 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.transition.TransitionManager;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.ImageButton;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
@@ -47,15 +48,17 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public class ChatActivity extends AppCompatActivity {
     private ChatDbHelper db;
     private MessageAdapter adapter;
     private RecyclerView rvMessages;
-    private LinearLayout llChatRoot, llChatSearchBar, llPinnedBanner, llReplyBar, llRecordingBar, llComposer;
-    private TextView tvPinnedText, tvSearchCount, tvReplySender, tvReplyText, tvRecTimer, tvTypingIndicator;
+    private LinearLayout llChatRoot, llChatHeaderNormal, llChatHeaderSelection, llChatSearchBar, llPinnedBanner, llReplyBar, llRecordingBar, llComposer;
+    private TextView tvMsgSelCount, tvPinnedText, tvSearchCount, tvReplySender, tvReplyText, tvRecTimer, tvTypingIndicator;
     private EditText etMessage, etChatSearch;
     private ImageButton btnSendOrMic;
 
@@ -64,6 +67,7 @@ public class ChatActivity extends AppCompatActivity {
     private String chatName, pendingReplySender = null, pendingReplyText = null;
     private boolean isPinned, isMuted, isOnline, isGroup, isArchived, hasText = false;
     private final List<Integer> searchMatches = new ArrayList<>();
+    private final Set<Long> selectedMsgIds = new HashSet<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private final Runnable recTicker = new Runnable() {
@@ -84,8 +88,7 @@ public class ChatActivity extends AppCompatActivity {
         db = new ChatDbHelper(this);
 
         chatId = getIntent().getLongExtra("chat_id", -1);
-        chatName = getIntent().getStringExtra("chat_name");
-        if (chatName == null) chatName = "Chat";
+        chatName = getIntent().getStringExtra("chat_name"); if (chatName == null) chatName = "Chat";
         avatarColor = getIntent().getIntExtra("avatar_color", 0xFF2684FF);
         isPinned = getIntent().getBooleanExtra("is_pinned", false);
         isMuted = getIntent().getBooleanExtra("is_muted", false);
@@ -94,6 +97,9 @@ public class ChatActivity extends AppCompatActivity {
         isArchived = getIntent().getBooleanExtra("is_archived", false);
 
         llChatRoot = findViewById(R.id.llChatRoot);
+        llChatHeaderNormal = findViewById(R.id.llChatHeaderNormal);
+        llChatHeaderSelection = findViewById(R.id.llChatHeaderSelection);
+        tvMsgSelCount = findViewById(R.id.tvMsgSelCount);
         llChatSearchBar = findViewById(R.id.llChatSearchBar);
         llPinnedBanner = findViewById(R.id.llPinnedBanner);
         tvPinnedText = findViewById(R.id.tvPinnedText);
@@ -112,11 +118,8 @@ public class ChatActivity extends AppCompatActivity {
         btnSendOrMic = findViewById(R.id.btnSendOrMic);
 
         applySavedAtmosphere();
-        TextView tvAvatar = findViewById(R.id.tvChatAvatar);
-        TextView tvName = findViewById(R.id.tvChatName);
-        TextView tvStatus = findViewById(R.id.tvChatStatus);
-        tvName.setText(chatName);
-        tvAvatar.setText(ChatDbHelper.getInitials(chatName));
+        TextView tvAvatar = findViewById(R.id.tvChatAvatar), tvName = findViewById(R.id.tvChatName), tvStatus = findViewById(R.id.tvChatStatus);
+        tvName.setText(chatName); tvAvatar.setText(ChatDbHelper.getInitials(chatName));
         ((GradientDrawable) tvAvatar.getBackground().mutate()).setColor(avatarColor);
         boolean isVault = "Personal Vault".equals(chatName) || "Saved Messages".equals(chatName);
         findViewById(R.id.vHeaderOnline).setVisibility(isOnline && !isGroup && !isVault ? View.VISIBLE : View.GONE);
@@ -125,36 +128,63 @@ public class ChatActivity extends AppCompatActivity {
         tvStatus.setText(isVault ? "Private local vault" : (isGroup ? "3 members · active" : (isOnline ? "Active now" : "Last seen recently")));
 
         float fontSp = getSharedPreferences("chat_prefs", MODE_PRIVATE).getFloat("msg_font_sp", 15f);
-        LinearLayoutManager lm = new LinearLayoutManager(this);
-        lm.setStackFromEnd(true);
+        LinearLayoutManager lm = new LinearLayoutManager(this); lm.setStackFromEnd(true);
         rvMessages.setLayoutManager(lm);
         adapter = new MessageAdapter(db.getMessages(chatId), isGroup, fontSp, new MessageAdapter.Listener() {
             @Override public void onLongClick(ChatDbHelper.MessageItem m, int pos) { showFloatingMessageMenu(m, pos); }
-            @Override public void onDoubleTap(ChatDbHelper.MessageItem m, int pos) {
-                String next = "❤️".equals(m.reaction) ? null : "❤️";
-                db.setReaction(m.id, next); m.reaction = next; adapter.notifyItemChanged(pos);
-            }
+            @Override public void onDoubleTap(ChatDbHelper.MessageItem m, int pos) { String n = "❤️".equals(m.reaction) ? null : "❤️"; db.setReaction(m.id, n); m.reaction = n; adapter.notifyItemChanged(pos); }
+            @Override public void onToggleSelect(ChatDbHelper.MessageItem m, int pos) { toggleMessageSelection(m.id); }
             @Override public void onQuoteClick(String qText) { jumpToPos(adapter.findIndexByText(qText)); }
-            @Override public void onPhotoClick(String path) { showFullPhoto(path); }
+            @Override public void onPhotoClick(String path) { MediaGalleryHelper.showFullPhoto(ChatActivity.this, path); }
         });
         rvMessages.setAdapter(adapter);
 
         String savedDraft = db.getDraft(chatId);
-        if (savedDraft != null && !savedDraft.trim().isEmpty()) {
-            etMessage.setText(savedDraft); etMessage.setSelection(savedDraft.length());
-            updateComposerButton(true, false);
-        }
+        if (savedDraft != null && !savedDraft.trim().isEmpty()) { etMessage.setText(savedDraft); etMessage.setSelection(savedDraft.length()); updateComposerButton(true, false); }
 
         pinnedMsgId = db.getPinnedMsgId(chatId);
         refreshPinnedBanner();
         setupListeners(lm, btnScrollBottom);
-        setupSwipeToReply();
+        setupSwipeGestures();
 
-        if (isGroup) {
-            tvTypingIndicator.setText("Rohan is typing...");
-            tvTypingIndicator.setVisibility(View.VISIBLE);
-            handler.postDelayed(() -> tvTypingIndicator.setVisibility(View.GONE), 3200);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (!selectedMsgIds.isEmpty()) clearMessageSelection();
+                else if (llChatSearchBar.getVisibility() == View.VISIBLE) { etChatSearch.setText(""); llChatSearchBar.setVisibility(View.GONE); }
+                else { setEnabled(false); getOnBackPressedDispatcher().onBackPressed(); }
+            }
+        });
+
+        if (isGroup) { tvTypingIndicator.setText("Rohan is typing..."); tvTypingIndicator.setVisibility(View.VISIBLE); handler.postDelayed(() -> tvTypingIndicator.setVisibility(View.GONE), 3200); }
+    }
+
+    private void toggleMessageSelection(long msgId) {
+        if (selectedMsgIds.contains(msgId)) selectedMsgIds.remove(msgId); else selectedMsgIds.add(msgId);
+        boolean active = !selectedMsgIds.isEmpty();
+        TransitionManager.beginDelayedTransition(llChatRoot);
+        llChatHeaderSelection.setVisibility(active ? View.VISIBLE : View.GONE);
+        llChatHeaderNormal.setVisibility(active ? View.GONE : View.VISIBLE);
+        tvMsgSelCount.setText(selectedMsgIds.size() + " selected");
+        adapter.setSelectedIds(selectedMsgIds);
+    }
+
+    private void clearMessageSelection() {
+        selectedMsgIds.clear();
+        TransitionManager.beginDelayedTransition(llChatRoot);
+        llChatHeaderSelection.setVisibility(View.GONE);
+        llChatHeaderNormal.setVisibility(View.VISIBLE);
+        adapter.setSelectedIds(selectedMsgIds);
+    }
+
+    private String collectSelectedText() {
+        StringBuilder sb = new StringBuilder();
+        for (ChatDbHelper.MessageItem m : adapter.getMessages()) {
+            if (selectedMsgIds.contains(m.id)) {
+                if (sb.length() > 0) sb.append("\n");
+                sb.append(m.text);
+            }
         }
+        return sb.toString();
     }
 
     private void updateComposerButton(boolean textPresent, boolean animate) {
@@ -164,26 +194,45 @@ public class ChatActivity extends AppCompatActivity {
             btnSendOrMic.setImageResource(hasText ? R.drawable.ic_send_up : R.drawable.ic_mic_subtle);
         };
         if (!animate) { apply.run(); return; }
-        btnSendOrMic.animate().scaleX(0.7f).scaleY(0.7f).setDuration(80).withEndAction(() -> {
-            apply.run();
-            btnSendOrMic.animate().scaleX(1f).scaleY(1f).setDuration(100).start();
-        }).start();
+        btnSendOrMic.animate().scaleX(0.7f).scaleY(0.7f).setDuration(80).withEndAction(() -> { apply.run(); btnSendOrMic.animate().scaleX(1f).scaleY(1f).setDuration(100).start(); }).start();
     }
 
     private void setupListeners(LinearLayoutManager lm, ImageButton btnScrollBottom) {
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
+        findViewById(R.id.btnCancelMsgSel).setOnClickListener(v -> clearMessageSelection());
+        findViewById(R.id.btnMsgSelCopy).setOnClickListener(v -> {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) { cm.setPrimaryClip(ClipData.newPlainText("Messages", collectSelectedText())); Toast.makeText(this, "Copied " + selectedMsgIds.size() + " messages", Toast.LENGTH_SHORT).show(); }
+            clearMessageSelection();
+        });
+        findViewById(R.id.btnMsgSelShare).setOnClickListener(v -> {
+            Intent share = new Intent(Intent.ACTION_SEND); share.setType("text/plain");
+            share.putExtra(Intent.EXTRA_TEXT, collectSelectedText());
+            startActivity(Intent.createChooser(share, "Share messages"));
+            clearMessageSelection();
+        });
+        findViewById(R.id.btnMsgSelForward).setOnClickListener(v -> showBulkForwardDialog());
+        findViewById(R.id.btnMsgSelDelete).setOnClickListener(v -> {
+            new MaterialAlertDialogBuilder(this).setTitle("Delete " + selectedMsgIds.size() + " messages?")
+                    .setPositiveButton("Delete", (d, w) -> {
+                        if (selectedMsgIds.contains(pinnedMsgId)) { pinnedMsgId = -1; db.setPinnedMsgId(chatId, -1); }
+                        db.deleteMessages(selectedMsgIds, chatId);
+                        adapter.removeMessagesByIds(selectedMsgIds);
+                        refreshPinnedBanner(); clearMessageSelection();
+                    }).setNegativeButton("Cancel", null).show();
+        });
+
         findViewById(R.id.btnCancelReply).setOnClickListener(v -> clearReplyOrEdit());
         findViewById(R.id.btnMore).setOnClickListener(this::showChatMenu);
         findViewById(R.id.llChatProfile).setOnClickListener(v -> showProfileSheet());
         findViewById(R.id.btnAttach).setOnClickListener(v -> showAttachmentSheet());
-        findViewById(R.id.btnVoiceCall).setOnClickListener(v -> Toast.makeText(this, "Audio call UI ready (connects with backend)", Toast.LENGTH_SHORT).show());
-        findViewById(R.id.btnVideoCall).setOnClickListener(v -> Toast.makeText(this, "Video call UI ready (connects with backend)", Toast.LENGTH_SHORT).show());
+        findViewById(R.id.btnVoiceCall).setOnClickListener(v -> Toast.makeText(this, "Audio call UI ready", Toast.LENGTH_SHORT).show());
+        findViewById(R.id.btnVideoCall).setOnClickListener(v -> Toast.makeText(this, "Video call UI ready", Toast.LENGTH_SHORT).show());
         findViewById(R.id.btnCancelRec).setOnClickListener(v -> stopRecording(false));
         findViewById(R.id.btnSendRec).setOnClickListener(v -> stopRecording(true));
 
         llPinnedBanner.setOnClickListener(v -> jumpToPos(adapter.findIndexById(pinnedMsgId)));
         findViewById(R.id.btnUnpinBanner).setOnClickListener(v -> { pinnedMsgId = -1; db.setPinnedMsgId(chatId, -1); refreshPinnedBanner(); });
-
         findViewById(R.id.btnCloseChatSearch).setOnClickListener(v -> { etChatSearch.setText(""); llChatSearchBar.setVisibility(View.GONE); });
         findViewById(R.id.btnSearchPrev).setOnClickListener(v -> moveSearch(-1));
         findViewById(R.id.btnSearchNext).setOnClickListener(v -> moveSearch(1));
@@ -203,27 +252,32 @@ public class ChatActivity extends AppCompatActivity {
 
         etMessage.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
-            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
-                boolean nowHas = !s.toString().trim().isEmpty();
-                if (nowHas != hasText) updateComposerButton(nowHas, true);
-            }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { boolean nowHas = !s.toString().trim().isEmpty(); if (nowHas != hasText) updateComposerButton(nowHas, true); }
             @Override public void afterTextChanged(Editable s) {}
         });
-
         etMessage.setOnKeyListener((v, keyCode, event) -> {
-            if (getSharedPreferences("chat_prefs", MODE_PRIVATE).getBoolean("enter_to_send", false) && keyCode == KeyEvent.KEYCODE_ENTER && event.getAction() == KeyEvent.ACTION_DOWN) {
-                submitComposer(); return true;
-            }
+            if (getSharedPreferences("chat_prefs", MODE_PRIVATE).getBoolean("enter_to_send", false) && keyCode == KeyEvent.KEYCODE_ENTER && event.getAction() == KeyEvent.ACTION_DOWN) { submitComposer(); return true; }
             return false;
         });
-
         btnSendOrMic.setOnClickListener(v -> { if (etMessage.getText().toString().trim().isEmpty()) startRecording(); else submitComposer(); });
         btnSendOrMic.setOnLongClickListener(v -> { if (!hasText) { v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); startRecording(); return true; } return false; });
     }
 
+    private void showBulkForwardDialog() {
+        List<ChatDbHelper.ChatItem> chats = db.searchChats("", "all"); String[] names = new String[chats.size()];
+        for (int i = 0; i < chats.size(); i++) names[i] = chats.get(i).name;
+        new MaterialAlertDialogBuilder(this).setTitle("Forward " + selectedMsgIds.size() + " messages to").setItems(names, (d, w) -> {
+            ChatDbHelper.ChatItem target = chats.get(w);
+            for (ChatDbHelper.MessageItem m : adapter.getMessages()) {
+                if (selectedMsgIds.contains(m.id)) db.insertMessage(target.id, "↪ " + m.text, true, "You", null, null, m.msgType, m.mediaUri);
+            }
+            Toast.makeText(this, "Forwarded to " + target.name, Toast.LENGTH_SHORT).show();
+            clearMessageSelection();
+        }).show();
+    }
+
     private void submitComposer() {
-        String text = etMessage.getText().toString().trim();
-        if (text.isEmpty()) return;
+        String text = etMessage.getText().toString().trim(); if (text.isEmpty()) return;
         if (editingMsgId != -1) {
             db.editMessage(editingMsgId, chatId, text);
             ChatDbHelper.MessageItem item = adapter.getMessageAt(editingPos);
@@ -249,12 +303,7 @@ public class ChatActivity extends AppCompatActivity {
     private void moveSearch(int delta) { if (searchMatches.isEmpty()) return; searchIdx = (searchIdx + delta + searchMatches.size()) % searchMatches.size(); jumpToSearchMatch(); }
     private void jumpToSearchMatch() { tvSearchCount.setText((searchIdx + 1) + "/" + searchMatches.size()); jumpToPos(searchMatches.get(searchIdx)); }
     private void jumpToPos(int pos) { if (pos < 0 || pos >= adapter.getItemCount()) return; rvMessages.smoothScrollToPosition(pos); handler.postDelayed(() -> adapter.flashPosition(pos), 180); }
-
-    private void refreshPinnedBanner() {
-        int idx = adapter.findIndexById(pinnedMsgId);
-        if (idx >= 0) { llPinnedBanner.setVisibility(View.VISIBLE); tvPinnedText.setText(adapter.getMessageAt(idx).text); }
-        else llPinnedBanner.setVisibility(View.GONE);
-    }
+    private void refreshPinnedBanner() { int idx = adapter.findIndexById(pinnedMsgId); if (idx >= 0) { llPinnedBanner.setVisibility(View.VISIBLE); tvPinnedText.setText(adapter.getMessageAt(idx).text); } else llPinnedBanner.setVisibility(View.GONE); }
 
     private void handlePickedPhoto(Uri uri) {
         if (uri == null) return;
@@ -266,13 +315,6 @@ public class ChatActivity extends AppCompatActivity {
             FileOutputStream fos = new FileOutputStream(out); scaled.compress(Bitmap.CompressFormat.JPEG, 84, fos); fos.close();
             sendLocalMessage("Photo", "photo", out.getAbsolutePath());
         } catch (Exception e) { Toast.makeText(this, "Could not load photo", Toast.LENGTH_SHORT).show(); }
-    }
-
-    private void showFullPhoto(String path) {
-        Bitmap bmp = BitmapFactory.decodeFile(path); if (bmp == null) return;
-        Dialog d = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
-        ImageView iv = new ImageView(this); iv.setBackgroundColor(Color.BLACK); iv.setScaleType(ImageView.ScaleType.FIT_CENTER); iv.setImageBitmap(bmp);
-        iv.setOnClickListener(v -> d.dismiss()); d.setContentView(iv); d.show();
     }
 
     private void applySavedAtmosphere() {
@@ -296,11 +338,7 @@ public class ChatActivity extends AppCompatActivity {
         adapter.addMessage(saved); rvMessages.smoothScrollToPosition(adapter.getItemCount() - 1);
     }
 
-    private void startRecording() {
-        llComposer.setVisibility(View.GONE); llRecordingBar.setVisibility(View.VISIBLE);
-        recSeconds = 0; tvRecTimer.setText("● Recording 0:00"); handler.postDelayed(recTicker, 1000);
-    }
-
+    private void startRecording() { llComposer.setVisibility(View.GONE); llRecordingBar.setVisibility(View.VISIBLE); recSeconds = 0; tvRecTimer.setText("● Recording 0:00"); handler.postDelayed(recTicker, 1000); }
     private void stopRecording(boolean send) {
         handler.removeCallbacks(recTicker); llRecordingBar.setVisibility(View.GONE); llComposer.setVisibility(View.VISIBLE);
         if (send) { int dur = Math.max(1, recSeconds); String d = String.format(Locale.getDefault(), "%d:%02d", dur / 60, dur % 60); sendLocalMessage("🎙️ Voice (" + d + ")", "voice", d); }
@@ -331,14 +369,9 @@ public class ChatActivity extends AppCompatActivity {
         v.setScaleX(0.9f); v.setScaleY(0.9f); v.setAlpha(0f); v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(180).start();
 
         int[] rIds = {R.id.r1, R.id.r2, R.id.r3, R.id.r4, R.id.r5, R.id.r6};
-        for (int id : rIds) {
-            TextView tv = v.findViewById(id);
-            tv.setOnClickListener(x -> {
-                String picked = tv.getText().toString(); String next = picked.equals(msg.reaction) ? null : picked;
-                db.setReaction(msg.id, next); msg.reaction = next; adapter.notifyItemChanged(pos); d.dismiss();
-            });
-        }
+        for (int id : rIds) { TextView tv = v.findViewById(id); tv.setOnClickListener(x -> { String p = tv.getText().toString(); String n = p.equals(msg.reaction) ? null : p; db.setReaction(msg.id, n); msg.reaction = n; adapter.notifyItemChanged(pos); d.dismiss(); }); }
         v.findViewById(R.id.actReply).setOnClickListener(x -> { d.dismiss(); startReply(msg); });
+        v.findViewById(R.id.actSelect).setOnClickListener(x -> { d.dismiss(); toggleMessageSelection(msg.id); });
         TextView tvFoc = v.findViewById(R.id.tvActFocus); tvFoc.setText(msg.isFocused ? "Remove focus" : "Focus message");
         v.findViewById(R.id.actFocus).setOnClickListener(x -> { msg.isFocused = !msg.isFocused; db.setFocused(msg.id, msg.isFocused); adapter.notifyItemChanged(pos); d.dismiss(); });
         TextView tvPin = v.findViewById(R.id.tvActPin); boolean isThisPinned = (msg.id == pinnedMsgId); tvPin.setText(isThisPinned ? "Unpin message" : "Pin message");
@@ -354,24 +387,8 @@ public class ChatActivity extends AppCompatActivity {
     private void showFocusedMessages() {
         List<ChatDbHelper.MessageItem> list = db.getFocusedMessages(chatId);
         if (list.isEmpty()) { Toast.makeText(this, "No focused messages yet.", Toast.LENGTH_SHORT).show(); return; }
-        String[] labels = new String[list.size()];
-        for (int i = 0; i < list.size(); i++) labels[i] = "★ " + list.get(i).text + " (" + list.get(i).timeText + ")";
+        String[] labels = new String[list.size()]; for (int i = 0; i < list.size(); i++) labels[i] = "★ " + list.get(i).text + " (" + list.get(i).timeText + ")";
         new MaterialAlertDialogBuilder(this).setTitle("Focused Messages").setItems(labels, (d, w) -> jumpToPos(adapter.findIndexById(list.get(w).id))).show();
-    }
-
-    private void showMediaGallery() {
-        BottomSheetDialog sheet = createStyledSheet(R.layout.sheet_media_gallery);
-        LinearLayout llList = sheet.findViewById(R.id.llMediaList); TextView tvEmpty = sheet.findViewById(R.id.tvMediaEmpty);
-        List<ChatDbHelper.MessageItem> media = db.getMediaMessages(chatId);
-        if (media.isEmpty()) tvEmpty.setVisibility(View.VISIBLE);
-        else for (ChatDbHelper.MessageItem m : media) {
-            TextView row = new TextView(this); row.setText(("photo".equals(m.msgType) ? "🖼️ Photo" : m.text) + "  •  " + m.timeText);
-            row.setTextColor(ContextCompat.getColor(this, R.color.text_primary)); row.setBackgroundResource(R.drawable.bg_glass_tile);
-            row.setTextSize(13.5f); row.setPadding(28, 22, 28, 22);
-            if ("photo".equals(m.msgType) && m.mediaUri != null) row.setOnClickListener(x -> { sheet.dismiss(); showFullPhoto(m.mediaUri); });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); lp.bottomMargin = 14; llList.addView(row, lp);
-        }
-        sheet.show();
     }
 
     private void showProfileSheet() {
@@ -384,7 +401,7 @@ public class ChatActivity extends AppCompatActivity {
         btnPin.setOnClickListener(v -> { isPinned = !isPinned; db.setPinned(chatId, isPinned); sheet.dismiss(); });
         btnMute.setOnClickListener(v -> { isMuted = !isMuted; db.setMuted(chatId, isMuted); sheet.dismiss(); });
         btnArch.setOnClickListener(v -> { isArchived = !isArchived; db.setArchived(chatId, isArchived); sheet.dismiss(); finish(); });
-        sheet.findViewById(R.id.btnProfMedia).setOnClickListener(v -> { sheet.dismiss(); showMediaGallery(); });
+        sheet.findViewById(R.id.btnProfMedia).setOnClickListener(v -> { sheet.dismiss(); MediaGalleryHelper.show(this, db, chatId); });
         sheet.show();
     }
 
@@ -392,8 +409,7 @@ public class ChatActivity extends AppCompatActivity {
         List<ChatDbHelper.ChatItem> chats = db.searchChats("", "all"); String[] names = new String[chats.size()];
         for (int i = 0; i < chats.size(); i++) names[i] = chats.get(i).name;
         new MaterialAlertDialogBuilder(this).setTitle("Forward to").setItems(names, (d, w) -> {
-            ChatDbHelper.ChatItem t = chats.get(w);
-            db.insertMessage(t.id, "↪ " + msg.text, true, "You", null, null, msg.msgType, msg.mediaUri);
+            ChatDbHelper.ChatItem t = chats.get(w); db.insertMessage(t.id, "↪ " + msg.text, true, "You", null, null, msg.msgType, msg.mediaUri);
             Toast.makeText(this, "Forwarded to " + t.name, Toast.LENGTH_SHORT).show();
         }).show();
     }
@@ -409,7 +425,7 @@ public class ChatActivity extends AppCompatActivity {
             if (id == 7) { llChatSearchBar.setVisibility(View.VISIBLE); etChatSearch.requestFocus(); return true; }
             if (id == 8) { showFocusedMessages(); return true; }
             if (id == 1) { showAtmosphereDialog(); return true; }
-            if (id == 2) { showMediaGallery(); return true; }
+            if (id == 2) { MediaGalleryHelper.show(this, db, chatId); return true; }
             if (id == 3) { isPinned = !isPinned; db.setPinned(chatId, isPinned); return true; }
             if (id == 4) { isMuted = !isMuted; db.setMuted(chatId, isMuted); return true; }
             if (id == 5) { isArchived = !isArchived; db.setArchived(chatId, isArchived); finish(); return true; }
@@ -419,27 +435,43 @@ public class ChatActivity extends AppCompatActivity {
         p.show();
     }
 
-    private void setupSwipeToReply() {
-        float dens = getResources().getDisplayMetrics().density, maxDx = 70 * dens;
+    private void setupSwipeGestures() {
+        float dens = getResources().getDisplayMetrics().density, maxRight = 70 * dens, maxLeft = 74 * dens;
         Paint cp = new Paint(Paint.ANTI_ALIAS_FLAG); cp.setColor(0xFF2684FF);
+        Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG); tp.setColor(ContextCompat.getColor(this, R.color.text_secondary)); tp.setTextSize(11.5f * dens); tp.setTextAlign(Paint.Align.RIGHT);
         Drawable icon = ContextCompat.getDrawable(this, R.drawable.ic_reply);
-        new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.RIGHT) {
+
+        new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT) {
+            @Override public int getSwipeDirs(@NonNull RecyclerView r, @NonNull RecyclerView.ViewHolder vh) { return selectedMsgIds.isEmpty() ? super.getSwipeDirs(r, vh) : 0; }
             @Override public boolean onMove(@NonNull RecyclerView r, @NonNull RecyclerView.ViewHolder v, @NonNull RecyclerView.ViewHolder t) { return false; }
-            @Override public float getSwipeThreshold(@NonNull RecyclerView.ViewHolder vh) { return 0.2f; }
+            @Override public float getSwipeThreshold(@NonNull RecyclerView.ViewHolder vh) { return 0.22f; }
             @Override public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView r, @NonNull RecyclerView.ViewHolder vh, float dX, float dY, int s, boolean a) {
-                float cl = Math.min(dX, maxDx);
-                if (cl > 14 * dens && icon != null) {
-                    float al = Math.min(1f, cl / maxDx); View v = vh.itemView; float cx = v.getLeft() + 26 * dens, cy = v.getTop() + v.getHeight() / 2f;
-                    cp.setAlpha((int) (220 * al)); c.drawCircle(cx, cy, 15 * dens, cp);
-                    int hf = (int) (9 * dens); icon.setTint(Color.WHITE); icon.setAlpha((int) (255 * al));
-                    icon.setBounds((int) cx - hf, (int) cy - hf, (int) cx + hf, (int) cy + hf); icon.draw(c);
-                }
-                super.onChildDraw(c, r, vh, cl, dY, s, a);
+                View v = vh.itemView;
+                if (dX > 0) {
+                    float cl = Math.min(dX, maxRight);
+                    if (cl > 14 * dens && icon != null) {
+                        float al = Math.min(1f, cl / maxRight); float cx = v.getLeft() + 26 * dens, cy = v.getTop() + v.getHeight() / 2f;
+                        cp.setAlpha((int) (220 * al)); c.drawCircle(cx, cy, 15 * dens, cp);
+                        int hf = (int) (9 * dens); icon.setTint(Color.WHITE); icon.setAlpha((int) (255 * al));
+                        icon.setBounds((int) cx - hf, (int) cy - hf, (int) cx + hf, (int) cy + hf); icon.draw(c);
+                    }
+                    super.onChildDraw(c, r, vh, cl, dY, s, a);
+                } else if (dX < 0) {
+                    float cl = Math.max(dX, -maxLeft);
+                    int pos = vh.getBindingAdapterPosition();
+                    if (pos != RecyclerView.NO_POSITION && -cl > 10 * dens) {
+                        float al = Math.min(1f, -cl / maxLeft);
+                        tp.setAlpha((int) (255 * al));
+                        c.drawText(adapter.getMessageAt(pos).timeText, v.getRight() - 12 * dens, v.getTop() + (v.getHeight() / 2f) + 4 * dens, tp);
+                    }
+                    super.onChildDraw(c, r, vh, cl, dY, s, a);
+                } else super.onChildDraw(c, r, vh, 0f, dY, s, a);
             }
             @Override public void clearView(@NonNull RecyclerView r, @NonNull RecyclerView.ViewHolder vh) { super.clearView(r, vh); vh.itemView.setTranslationX(0f); }
             @Override public void onSwiped(@NonNull RecyclerView.ViewHolder vh, int dir) {
-                int pos = vh.getBindingAdapterPosition();
-                if (pos != RecyclerView.NO_POSITION) { vh.itemView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); ChatDbHelper.MessageItem m = adapter.getMessageAt(pos); adapter.notifyItemChanged(pos); startReply(m); }
+                int pos = vh.getBindingAdapterPosition(); if (pos == RecyclerView.NO_POSITION) return;
+                adapter.notifyItemChanged(pos);
+                if (dir == ItemTouchHelper.RIGHT) { vh.itemView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); startReply(adapter.getMessageAt(pos)); }
             }
         }).attachToRecyclerView(rvMessages);
     }
@@ -453,7 +485,8 @@ public class ChatActivity extends AppCompatActivity {
 
     private void startEdit(ChatDbHelper.MessageItem msg, int pos) {
         pendingReplySender = null; pendingReplyText = null; editingMsgId = msg.id; editingPos = pos;
-        tvReplySender.setText("Editing message"); tvReplyText.setText(msg.text);
+        tvReplySender.setText("Editing message"); tvReplyText
+.setText(msg.text);
         llReplyBar.setVisibility(View.VISIBLE); etMessage.setText(msg.text); etMessage.setSelection(msg.text.length()); etMessage.requestFocus();
     }
 
