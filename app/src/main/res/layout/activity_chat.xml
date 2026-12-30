@@ -7,15 +7,7 @@
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:background="@color/surface_bar"
-        android:elevation="2dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="6dp">
-
+    <LinearLayout android:layout_width="match_parent" android:layout_height="60dp" android:background="@color/surface_bar" android:elevation="2dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="6dp">
         <ImageButton android:id="@+id/btnBack" android:layout_width="42dp" android:layout_height="42dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Back" android:src="@drawable/ic_back" />
 
         <LinearLayout android:id="@+id/llChatProfile" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="4dp">
@@ -33,21 +25,29 @@
         <ImageButton android:id="@+id/btnMore" android:layout_width="40dp" android:layout_height="40dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Menu" android:src="@drawable/ic_more" />
     </LinearLayout>
 
+    <LinearLayout android:id="@+id/llChatSearchBar" android:layout_width="match_parent" android:layout_height="46dp" android:background="@color/surface_bar" android:elevation="1dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="10dp" android:visibility="gone">
+        <EditText android:id="@+id/etChatSearch" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:hint="Find in chat..." android:singleLine="true" android:textColor="@color/text_primary" android:textColorHint="@color/text_secondary" android:textSize="14sp" />
+        <TextView android:id="@+id/tvSearchCount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingHorizontal="6dp" android:textColor="@color/text_secondary" android:textSize="12sp" />
+        <ImageButton android:id="@+id/btnSearchPrev" android:layout_width="34dp" android:layout_height="34dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_arrow_up" />
+        <ImageButton android:id="@+id/btnSearchNext" android:layout_width="34dp" android:layout_height="34dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_arrow_down" />
+        <ImageButton android:id="@+id/btnCloseChatSearch" android:layout_width="34dp" android:layout_height="34dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_close" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/llPinnedBanner" android:layout_width="match_parent" android:layout_height="48dp" android:background="@color/surface_bar" android:clickable="true" android:elevation="1dp" android:focusable="true" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="12dp" android:paddingEnd="6dp" android:visibility="gone">
+        <View android:layout_width="3dp" android:layout_height="28dp" android:background="@color/accent_green" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Pinned Message" android:textColor="@color/accent_green" android:textSize="11.5sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tvPinnedText" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="@color/text_secondary" android:textSize="12.5sp" />
+        </LinearLayout>
+        <ImageButton android:id="@+id/btnUnpinBanner" android:layout_width="34dp" android:layout_height="34dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_close" />
+    </LinearLayout>
+
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
         <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvMessages" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:paddingVertical="10dp" />
         <ImageButton android:id="@+id/btnScrollBottom" android:layout_width="38dp" android:layout_height="38dp" android:layout_gravity="bottom|end" android:layout_margin="14dp" android:background="@drawable/bg_scroll_btn" android:contentDescription="Scroll Down" android:elevation="3dp" android:src="@drawable/ic_arrow_down" android:visibility="gone" />
     </FrameLayout>
 
-    <TextView
-        android:id="@+id/tvTypingIndicator"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingHorizontal="18dp"
-        android:paddingVertical="4dp"
-        android:textColor="@color/accent_green"
-        android:textSize="12sp"
-        android:textStyle="italic"
-        android:visibility="gone" />
+    <TextView android:id="@+id/tvTypingIndicator" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="18dp" android:paddingVertical="4dp" android:textColor="@color/accent_green" android:textSize="12sp" android:textStyle="italic" android:visibility="gone" />
 
     <LinearLayout android:id="@+id/llReplyBar" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/surface_bar" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="12dp" android:paddingEnd="6dp" android:paddingVertical="8dp" android:visibility="gone">
         <View android:layout_width="3dp" android:layout_height="34dp" android:background="@color/accent_green" />
@@ -55,7 +55,7 @@
             <TextView android:id="@+id/tvReplySender" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="@color/accent_green" android:textSize="12sp" android:textStyle="bold" />
             <TextView android:id="@+id/tvReplyText" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="@color/text_secondary" android:textSize="13sp" />
         </LinearLayout>
-        <ImageButton android:id="@+id/btnCancelReply" android:layout_width="38dp" android:layout_height="38dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Cancel" android:src="@drawable/ic_close" />
+        <ImageButton android:id="@+id/btnCancelReply" android:layout_width="38dp" android:layout_height="38dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_close" />
     </LinearLayout>
 
     <LinearLayout android:id="@+id/llEmojiBar" android:layout_width="match_parent" android:layout_height="44dp" android:background="@color/surface_bar" android:gravity="center" android:orientation="horizontal" android:paddingHorizontal="8dp" android:visibility="gone">
@@ -70,32 +70,17 @@
     </LinearLayout>
 
     <LinearLayout android:id="@+id/llRecordingBar" android:layout_width="match_parent" android:layout_height="60dp" android:background="@color/surface_bar" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="12dp" android:visibility="gone">
-        <ImageButton android:id="@+id/btnCancelRec" android:layout_width="40dp" android:layout_height="40dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Cancel" android:src="@drawable/ic_delete" />
+        <ImageButton android:id="@+id/btnCancelRec" android:layout_width="40dp" android:layout_height="40dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_delete" />
         <TextView android:id="@+id/tvRecTimer" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:text="● Recording 0:00" android:textColor="@color/danger_red" android:textSize="15sp" android:textStyle="bold" />
-        <ImageButton android:id="@+id/btnSendRec" android:layout_width="44dp" android:layout_height="44dp" android:background="@drawable/bg_circle_accent" android:contentDescription="Send Voice" android:src="@drawable/ic_send" />
+        <ImageButton android:id="@+id/btnSendRec" android:layout_width="44dp" android:layout_height="44dp" android:background="@drawable/bg_circle_accent" android:src="@drawable/ic_send" />
     </LinearLayout>
 
     <LinearLayout android:id="@+id/llComposer" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="bottom" android:orientation="horizontal" android:paddingHorizontal="8dp" android:paddingVertical="8dp">
-        <ImageButton android:id="@+id/btnAttach" android:layout_width="42dp" android:layout_height="46dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Attach" android:src="@drawable/ic_attach" />
-
+        <ImageButton android:id="@+id/btnAttach" android:layout_width="42dp" android:layout_height="46dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_attach" />
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:layout_weight="1" android:background="@drawable/bg_input_pill" android:gravity="bottom" android:minHeight="46dp" android:orientation="horizontal" android:paddingStart="14dp" android:paddingEnd="6dp">
-            <EditText
-                android:id="@+id/etMessage"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@android:color/transparent"
-                android:hint="Message"
-                android:inputType="textCapSentences|textMultiLine"
-                android:maxLines="5"
-                android:minHeight="46dp"
-                android:paddingVertical="11dp"
-                android:textColor="@color/text_primary"
-                android:textColorHint="@color/text_secondary"
-                android:textSize="15sp" />
-            <ImageButton android:id="@+id/btnEmoji" android:layout_width="38dp" android:layout_height="46dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Emoji" android:src="@drawable/ic_emoji" />
+            <EditText android:id="@+id/etMessage" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:background="@android:color/transparent" android:hint="Message" android:inputType="textCapSentences|textMultiLine" android:maxLines="5" android:minHeight="46dp" android:paddingVertical="11dp" android:textColor="@color/text_primary" android:textColorHint="@color/text_secondary" android:textSize="15sp" />
+            <ImageButton android:id="@+id/btnEmoji" android:layout_width="38dp" android:layout_height="46dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_emoji" />
         </LinearLayout>
-
-        <ImageButton android:id="@+id/btnSendOrMic" android:layout_width="46dp" android:layout_height="46dp" android:layout_marginStart="8dp" android:background="@drawable/bg_circle_accent" android:contentDescription="Mic or Send" android:elevation="2dp" android:src="@drawable/ic_mic" />
+        <ImageButton android:id="@+id/btnSendOrMic" android:layout_width="46dp" android:layout_height="46dp" android:layout_marginStart="8dp" android:background="@drawable/bg_circle_accent" android:elevation="2dp" android:src="@drawable/ic_mic" />
     </LinearLayout>
 </LinearLayout>

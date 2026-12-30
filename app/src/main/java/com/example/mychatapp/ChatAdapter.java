@@ -4,6 +4,9 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -34,18 +37,9 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.ChatViewHolder
         this.listener = listener;
     }
 
-    public void updateData(List<ChatDbHelper.ChatItem> newChats) {
-        this.chats = newChats;
-        notifyDataSetChanged();
-    }
-
+    public void updateData(List<ChatDbHelper.ChatItem> newChats) { this.chats = newChats; notifyDataSetChanged(); }
     public ChatDbHelper.ChatItem getItem(int pos) { return chats.get(pos); }
-
-    public void setSelectedIds(Set<Long> ids) {
-        selectedIds.clear();
-        selectedIds.addAll(ids);
-        notifyDataSetChanged();
-    }
+    public void setSelectedIds(Set<Long> ids) { selectedIds.clear(); selectedIds.addAll(ids); notifyDataSetChanged(); }
 
     @NonNull
     @Override
@@ -63,27 +57,33 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.ChatViewHolder
         h.vOnlineDot.setVisibility(chat.isOnline && !chat.isGroup ? View.VISIBLE : View.GONE);
         h.ivGroupBadge.setVisibility(chat.isGroup ? View.VISIBLE : View.GONE);
         h.tvName.setText(chat.name);
-        h.tvLastMsg.setText(chat.lastMessage);
         h.tvTime.setText(chat.lastTime);
-        h.tvLastTick.setVisibility(chat.lastIsSent ? View.VISIBLE : View.GONE);
         h.ivMute.setVisibility(chat.isMuted ? View.VISIBLE : View.GONE);
         h.ivPin.setVisibility(chat.isPinned ? View.VISIBLE : View.GONE);
 
-        boolean isSelected = selectedIds.contains(chat.id);
-        if (isSelected) {
-            h.llChatRow.setBackgroundColor(ContextCompat.getColor(ctx, R.color.row_selected));
-        } else if (chat.unreadCount > 0) {
-            h.llChatRow.setBackgroundColor(ContextCompat.getColor(ctx, R.color.unread_highlight));
+        boolean hasDraft = chat.draftText != null && !chat.draftText.trim().isEmpty();
+        if (hasDraft) {
+            h.tvLastTick.setVisibility(View.GONE);
+            SpannableString ss = new SpannableString("Draft: " + chat.draftText.trim());
+            ss.setSpan(new ForegroundColorSpan(ContextCompat.getColor(ctx, R.color.danger_red)), 0, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            h.tvLastMsg.setText(ss);
         } else {
-            h.llChatRow.setBackgroundColor(Color.TRANSPARENT);
+            h.tvLastTick.setVisibility(chat.lastIsSent ? View.VISIBLE : View.GONE);
+            h.tvLastMsg.setText(chat.lastMessage);
         }
+
+        if (selectedIds.contains(chat.id)) h.llChatRow.setBackgroundColor(ContextCompat.getColor(ctx, R.color.row_selected));
+        else if (chat.unreadCount > 0) h.llChatRow.setBackgroundColor(ContextCompat.getColor(ctx, R.color.unread_highlight));
+        else h.llChatRow.setBackgroundColor(Color.TRANSPARENT);
 
         if (chat.unreadCount > 0) {
             h.tvUnreadBadge.setVisibility(View.VISIBLE);
             h.tvUnreadBadge.setText(String.valueOf(chat.unreadCount));
             h.tvTime.setTextColor(ContextCompat.getColor(ctx, R.color.accent_green));
-            h.tvLastMsg.setTextColor(ContextCompat.getColor(ctx, R.color.text_primary));
-            h.tvLastMsg.setTypeface(null, Typeface.BOLD);
+            if (!hasDraft) {
+                h.tvLastMsg.setTextColor(ContextCompat.getColor(ctx, R.color.text_primary));
+                h.tvLastMsg.setTypeface(null, Typeface.BOLD);
+            }
         } else {
             h.tvUnreadBadge.setVisibility(View.GONE);
             h.tvTime.setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary));
@@ -93,36 +93,22 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.ChatViewHolder
 
         h.flAvatar.setOnClickListener(v -> listener.onAvatarClick(chat));
         h.itemView.setOnClickListener(v -> listener.onChatClick(chat));
-        h.itemView.setOnLongClickListener(v -> {
-            listener.onChatLongClick(chat);
-            return true;
-        });
+        h.itemView.setOnLongClickListener(v -> { listener.onChatLongClick(chat); return true; });
     }
 
-    @Override
-    public int getItemCount() { return chats.size(); }
+    @Override public int getItemCount() { return chats.size(); }
 
     static class ChatViewHolder extends RecyclerView.ViewHolder {
-        LinearLayout llChatRow;
-        FrameLayout flAvatar;
+        LinearLayout llChatRow; FrameLayout flAvatar; View vOnlineDot; ImageView ivGroupBadge, ivMute, ivPin;
         TextView tvAvatar, tvName, tvLastMsg, tvTime, tvLastTick, tvUnreadBadge;
-        View vOnlineDot;
-        ImageView ivGroupBadge, ivMute, ivPin;
-
         ChatViewHolder(@NonNull View v) {
             super(v);
-            llChatRow = v.findViewById(R.id.llChatRow);
-            flAvatar = v.findViewById(R.id.flAvatar);
-            tvAvatar = v.findViewById(R.id.tvAvatar);
-            vOnlineDot = v.findViewById(R.id.vOnlineDot);
-            ivGroupBadge = v.findViewById(R.id.ivGroupBadge);
-            tvName = v.findViewById(R.id.tvName);
-            tvLastMsg = v.findViewById(R.id.tvLastMsg);
-            tvTime = v.findViewById(R.id.tvTime);
-            tvLastTick = v.findViewById(R.id.tvLastTick);
-            ivMute = v.findViewById(R.id.ivMute);
-            ivPin = v.findViewById(R.id.ivPin);
-            tvUnreadBadge = v.findViewById(R.id.tvUnreadBadge);
+            llChatRow = v.findViewById(R.id.llChatRow); flAvatar = v.findViewById(R.id.flAvatar);
+            tvAvatar = v.findViewById(R.id.tvAvatar); vOnlineDot = v.findViewById(R.id.vOnlineDot);
+            ivGroupBadge = v.findViewById(R.id.ivGroupBadge); tvName = v.findViewById(R.id.tvName);
+            tvLastMsg = v.findViewById(R.id.tvLastMsg); tvTime = v.findViewById(R.id.tvTime);
+            tvLastTick = v.findViewById(R.id.tvLastTick); ivMute = v.findViewById(R.id.ivMute);
+            ivPin = v.findViewById(R.id.ivPin); tvUnreadBadge = v.findViewById(R.id.tvUnreadBadge);
         }
     }
 }

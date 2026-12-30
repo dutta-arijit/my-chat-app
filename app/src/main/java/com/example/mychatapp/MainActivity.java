@@ -92,7 +92,7 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        findViewById(R.id.btnTheme).setOnClickListener(v -> toggleTheme());
+        findViewById(R.id.btnSettings).setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
         findViewById(R.id.fabNewChat).setOnClickListener(v -> showNewChatSheet());
         btnClearSearch.setOnClickListener(v -> etSearch.setText(""));
         findViewById(R.id.btnCancelSelect).setOnClickListener(v -> clearSelection());
