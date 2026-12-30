@@ -10,6 +10,7 @@ import android.util.LruCache;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -43,27 +44,13 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
         this.messages = messages; this.isGroup = isGroup; this.fontSizeSp = fontSizeSp; this.listener = listener;
     }
 
-    public void setFontSizeSp(float sp) { this.fontSizeSp = sp; notifyDataSetChanged(); }
-
     public void flashPosition(int pos) {
-        highlightPos = pos;
-        notifyItemChanged(pos);
-        playHandler.postDelayed(() -> {
-            int p = highlightPos; highlightPos = -1;
-            if (p >= 0 && p < messages.size()) notifyItemChanged(p);
-        }, 950);
+        highlightPos = pos; notifyItemChanged(pos);
+        playHandler.postDelayed(() -> { int p = highlightPos; highlightPos = -1; if (p >= 0 && p < messages.size()) notifyItemChanged(p); }, 950);
     }
 
-    public int findIndexById(long id) {
-        for (int i = 0; i < messages.size(); i++) if (messages.get(i).id == id) return i;
-        return -1;
-    }
-
-    public int findIndexByText(String text) {
-        for (int i = messages.size() - 1; i >= 0; i--) if (text.equals(messages.get(i).text)) return i;
-        return -1;
-    }
-
+    public int findIndexById(long id) { for (int i = 0; i < messages.size(); i++) if (messages.get(i).id == id) return i; return -1; }
+    public int findIndexByText(String text) { for (int i = messages.size() - 1; i >= 0; i--) if (text.equals(messages.get(i).text)) return i; return -1; }
     public List<ChatDbHelper.MessageItem> getMessages() { return messages; }
     @Override public int getItemViewType(int position) { return messages.get(position).isSent ? TYPE_SENT : TYPE_RECEIVED; }
 
@@ -84,7 +71,7 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
             if (prev.isSent == msg.isSent) samePrev = msg.isSent || !isGroup || Objects.equals(prev.senderName, msg.senderName);
         }
 
-        h.llRowRoot.setBackgroundColor(position == highlightPos ? 0x3300B894 : Color.TRANSPARENT);
+        h.llRowRoot.setBackgroundColor(position == highlightPos ? 0x332684FF : Color.TRANSPARENT);
         h.tvDatePill.setVisibility(isFirstDate ? View.VISIBLE : View.GONE);
         if (isFirstDate) h.tvDatePill.setText(msg.dateLabel);
 
@@ -96,18 +83,11 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
                     String sName = (msg.senderName != null && !msg.senderName.isEmpty()) ? msg.senderName : "Member";
                     int sCol = ChatDbHelper.colorForName(sName);
                     if (!samePrev) {
-                        h.tvSenderAvatar.setVisibility(View.VISIBLE);
-                        h.tvSenderAvatar.setText(ChatDbHelper.getInitials(sName));
+                        h.tvSenderAvatar.setVisibility(View.VISIBLE); h.tvSenderAvatar.setText(ChatDbHelper.getInitials(sName));
                         ((GradientDrawable) h.tvSenderAvatar.getBackground().mutate()).setColor(sCol);
-                        h.tvSenderName.setVisibility(View.VISIBLE);
-                        h.tvSenderName.setText(sName); h.tvSenderName.setTextColor(sCol);
-                    } else {
-                        h.tvSenderAvatar.setVisibility(View.INVISIBLE);
-                        h.tvSenderName.setVisibility(View.GONE);
-                    }
-                } else {
-                    h.tvSenderAvatar.setVisibility(View.GONE); h.tvSenderName.setVisibility(View.GONE);
-                }
+                        h.tvSenderName.setVisibility(View.VISIBLE); h.tvSenderName.setText(sName); h.tvSenderName.setTextColor(sCol);
+                    } else { h.tvSenderAvatar.setVisibility(View.INVISIBLE); h.tvSenderName.setVisibility(View.GONE); }
+                } else { h.tvSenderAvatar.setVisibility(View.GONE); h.tvSenderName.setVisibility(View.GONE); }
             }
         }
 
@@ -115,17 +95,13 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
         boolean isVoice = "voice".equals(msg.msgType);
 
         if (isPhoto) {
-            h.ivPhoto.setVisibility(View.VISIBLE);
-            h.ivPhoto.setClipToOutline(true);
+            h.ivPhoto.setVisibility(View.VISIBLE); h.ivPhoto.setClipToOutline(true);
             Bitmap bmp = IMG_CACHE.get(msg.mediaUri);
             if (bmp == null) { bmp = BitmapFactory.decodeFile(msg.mediaUri); if (bmp != null) IMG_CACHE.put(msg.mediaUri, bmp); }
             h.ivPhoto.setImageBitmap(bmp);
             h.ivPhoto.setOnClickListener(v -> listener.onPhotoClick(msg.mediaUri));
             h.tvMsgText.setVisibility("Photo".equals(msg.text) ? View.GONE : View.VISIBLE);
-        } else {
-            h.ivPhoto.setVisibility(View.GONE);
-            h.tvMsgText.setVisibility(isVoice ? View.GONE : View.VISIBLE);
-        }
+        } else { h.ivPhoto.setVisibility(View.GONE); h.tvMsgText.setVisibility(isVoice ? View.GONE : View.VISIBLE); }
 
         if (isVoice) {
             h.llVoicePlayer.setVisibility(View.VISIBLE);
@@ -134,13 +110,11 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
             h.tvVoiceWave.setText(playing ? "▆▃▇▅▂▆▄▇▂▅" : "▂▄▆▃▇▅▂▆▄▃");
             h.tvVoiceDur.setText(msg.mediaUri != null && !msg.mediaUri.isEmpty() ? msg.mediaUri : "0:04");
             h.btnVoicePlay.setOnClickListener(v -> toggleVoicePlay(msg.id));
-        } else {
-            h.llVoicePlayer.setVisibility(View.GONE);
-        }
+        } else h.llVoicePlayer.setVisibility(View.GONE);
 
-        h.tvMsgText.setText(msg.text);
-        h.tvMsgText.setTextSize(fontSizeSp);
+        h.tvMsgText.setText(msg.text); h.tvMsgText.setTextSize(fontSizeSp);
         h.tvMsgTime.setText(msg.timeText);
+        h.tvFocused.setVisibility(msg.isFocused ? View.VISIBLE : View.GONE);
         h.tvEdited.setVisibility(msg.isEdited ? View.VISIBLE : View.GONE);
 
         if (msg.replyToText != null && !msg.replyToText.isEmpty()) {
@@ -150,30 +124,22 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
             h.llQuoteBox.setOnClickListener(v -> listener.onQuoteClick(msg.replyToText));
         } else h.llQuoteBox.setVisibility(View.GONE);
 
-        if (msg.reaction != null && !msg.reaction.isEmpty()) {
-            h.tvReaction.setVisibility(View.VISIBLE); h.tvReaction.setText(msg.reaction);
-        } else h.tvReaction.setVisibility(View.GONE);
+        if (msg.reaction != null && !msg.reaction.isEmpty()) { h.tvReaction.setVisibility(View.VISIBLE); h.tvReaction.setText(msg.reaction); }
+        else h.tvReaction.setVisibility(View.GONE);
 
         if (position == animatePos) {
-            h.llBubble.setAlpha(0f); h.llBubble.setTranslationY(22f);
-            h.llBubble.animate().alpha(1f).translationY(0f).setDuration(180).start();
+            h.llBubble.setAlpha(0f); h.llBubble.setScaleX(0.92f); h.llBubble.setScaleY(0.92f); h.llBubble.setTranslationY(18f);
+            h.llBubble.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(220).setInterpolator(new DecelerateInterpolator()).start();
             animatePos = -1;
-        } else { h.llBubble.setAlpha(1f); h.llBubble.setTranslationY(0f); }
+        } else { h.llBubble.setAlpha(1f); h.llBubble.setScaleX(1f); h.llBubble.setScaleY(1f); h.llBubble.setTranslationY(0f); }
 
         h.llBubble.setOnClickListener(v -> {
             long now = System.currentTimeMillis();
-            if (now - h.lastTapTime < 280) {
-                int pos = h.getBindingAdapterPosition();
-                if (pos != RecyclerView.NO_POSITION) listener.onDoubleTap(messages.get(pos), pos);
-                h.lastTapTime = 0;
-            } else h.lastTapTime = now;
+            if (now - h.lastTapTime < 280) { int pos = h.getBindingAdapterPosition(); if (pos != RecyclerView.NO_POSITION) listener.onDoubleTap(messages.get(pos), pos); h.lastTapTime = 0; }
+            else h.lastTapTime = now;
         });
 
-        h.llBubble.setOnLongClickListener(v -> {
-            int pos = h.getBindingAdapterPosition();
-            if (pos != RecyclerView.NO_POSITION) listener.onLongClick(messages.get(pos), pos);
-            return true;
-        });
+        h.llBubble.setOnLongClickListener(v -> { int pos = h.getBindingAdapterPosition(); if (pos != RecyclerView.NO_POSITION) listener.onLongClick(messages.get(pos), pos); return true; });
     }
 
     private void toggleVoicePlay(long id) {
@@ -192,9 +158,8 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
 
     static class MsgViewHolder extends RecyclerView.ViewHolder {
         LinearLayout llRowRoot, llBubble, llQuoteBox, llVoicePlayer;
-        TextView tvDatePill, tvSenderAvatar, tvSenderName, tvQuoteSender, tvQuoteText, tvVoiceWave, tvVoiceDur, tvMsgText, tvEdited, tvMsgTime, tvReaction;
+        TextView tvDatePill, tvSenderAvatar, tvSenderName, tvQuoteSender, tvQuoteText, tvVoiceWave, tvVoiceDur, tvMsgText, tvFocused, tvEdited, tvMsgTime, tvReaction;
         ImageView ivPhoto; ImageButton btnVoicePlay; long lastTapTime = 0;
-
         MsgViewHolder(@NonNull View v) {
             super(v);
             llRowRoot = v.findViewById(R.id.llRowRoot); tvDatePill = v.findViewById(R.id.tvDatePill);
@@ -204,7 +169,8 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MsgViewH
             ivPhoto = v.findViewById(R.id.ivPhoto); llVoicePlayer = v.findViewById(R.id.llVoicePlayer);
             btnVoicePlay = v.findViewById(R.id.btnVoicePlay); tvVoiceWave = v.findViewById(R.id.tvVoiceWave);
             tvVoiceDur = v.findViewById(R.id.tvVoiceDur); tvMsgText = v.findViewById(R.id.tvMsgText);
-            tvEdited = v.findViewById(R.id.tvEdited); tvMsgTime = v.findViewById(R.id.tvMsgTime); tvReaction = v.findViewById(R.id.tvReaction);
+            tvFocused = v.findViewById(R.id.tvFocused); tvEdited = v.findViewById(R.id.tvEdited);
+            tvMsgTime = v.findViewById(R.id.tvMsgTime); tvReaction = v.findViewById(R.id.tvReaction);
         }
     }
 }

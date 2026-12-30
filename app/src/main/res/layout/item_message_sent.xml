@@ -7,14 +7,13 @@
     android:paddingHorizontal="12dp"
     android:paddingVertical="2dp">
 
-    <TextView android:id="@+id/tvDatePill" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_horizontal" android:layout_marginVertical="8dp" android:background="@drawable/bg_date_pill" android:paddingHorizontal="12dp" android:paddingVertical="4dp" android:textColor="@color/text_secondary" android:textSize="12sp" android:textStyle="bold" android:visibility="gone" />
+    <TextView android:id="@+id/tvDatePill" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_horizontal" android:layout_marginVertical="10dp" android:background="@drawable/bg_date_pill" android:paddingHorizontal="12dp" android:paddingVertical="4dp" android:textColor="@color/text_secondary" android:textSize="11.5sp" android:textStyle="bold" android:visibility="gone" />
 
-    <LinearLayout android:id="@+id/llBubble" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="end" android:layout_marginStart="56dp" android:background="@drawable/bg_bubble_sent" android:elevation="1dp" android:orientation="vertical" android:paddingHorizontal="11dp" android:paddingTop="7dp" android:paddingBottom="6dp">
-
+    <LinearLayout android:id="@+id/llBubble" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="end" android:layout_marginStart="58dp" android:background="@drawable/bg_bubble_sent" android:orientation="vertical" android:paddingHorizontal="13dp" android:paddingTop="8dp" android:paddingBottom="7dp">
         <LinearLayout android:id="@+id/llQuoteBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="5dp" android:background="@drawable/bg_quote_sent" android:clickable="true" android:focusable="true" android:orientation="horizontal" android:paddingEnd="8dp" android:paddingVertical="5dp" android:visibility="gone">
-            <View android:layout_width="3dp" android:layout_height="match_parent" android:layout_marginStart="5dp" android:background="@color/accent_green" />
+            <View android:layout_width="3dp" android:layout_height="match_parent" android:layout_marginStart="5dp" android:background="#FFFFFF" />
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:orientation="vertical">
-                <TextView android:id="@+id/tvQuoteSender" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textColor="@color/accent_green" android:textSize="11sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tvQuoteSender" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" />
                 <TextView android:id="@+id/tvQuoteText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="2" android:textColor="@color/text_sent_time" android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>
@@ -22,19 +21,20 @@
         <ImageView android:id="@+id/ivPhoto" android:layout_width="220dp" android:layout_height="170dp" android:layout_marginBottom="5dp" android:background="@drawable/bg_photo_rounded" android:scaleType="centerCrop" android:visibility="gone" />
 
         <LinearLayout android:id="@+id/llVoicePlayer" android:layout_width="210dp" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingVertical="3dp" android:visibility="gone">
-            <ImageButton android:id="@+id/btnVoicePlay" android:layout_width="34dp" android:layout_height="34dp" android:background="@drawable/bg_circle_accent" android:src="@drawable/ic_play" />
-            <TextView android:id="@+id/tvVoiceWave" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginHorizontal="8dp" android:layout_weight="1" android:letterSpacing="0.06" android:text="▂▄▆▃▇▅▂▆▄▃" android:textColor="@color/accent_green" android:textSize="13sp" />
-            <TextView android:id="@+id/tvVoiceDur" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/text_sent_time" android:textSize="11.5sp" />
+            <ImageButton android:id="@+id/btnVoicePlay" android:layout_width="32dp" android:layout_height="32dp" android:background="@drawable/bg_quote_sent" android:src="@drawable/ic_play" />
+            <TextView android:id="@+id/tvVoiceWave" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginHorizontal="8dp" android:layout_weight="1" android:letterSpacing="0.06" android:text="▂▄▆▃▇▅▂▆▄▃" android:textColor="#FFFFFF" android:textSize="13sp" />
+            <TextView android:id="@+id/tvVoiceDur" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/text_sent_time" android:textSize="11sp" />
         </LinearLayout>
 
-        <TextView android:id="@+id/tvMsgText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxWidth="260dp" android:textColor="@color/text_primary" android:textSize="15sp" />
+        <TextView android:id="@+id/tvMsgText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxWidth="258dp" android:textColor="@color/text_sent_primary" android:textSize="15sp" />
 
         <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="end" android:layout_marginTop="2dp" android:gravity="center_vertical" android:orientation="horizontal">
-            <TextView android:id="@+id/tvEdited" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="5dp" android:text="edited" android:textColor="@color/text_sent_time" android:textSize="10sp" android:textStyle="italic" android:visibility="gone" />
-            <TextView android:id="@+id/tvMsgTime" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/text_sent_time" android:textSize="11sp" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="✓✓" android:textColor="@color/tick_read" android:textSize="11sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tvFocused" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:text="★" android:textColor="#FDE047" android:textSize="11sp" android:visibility="gone" />
+            <TextView android:id="@+id/tvEdited" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:text="edited" android:textColor="@color/text_sent_time" android:textSize="10sp" android:textStyle="italic" android:visibility="gone" />
+            <TextView android:id="@+id/tvMsgTime" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/text_sent_time" android:textSize="10.5sp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="✓" android:textColor="@color/tick_read" android:textSize="10.5sp" android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 
-    <TextView android:id="@+id/tvReaction" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="end" android:layout_marginTop="-6dp" android:layout_marginEnd="8dp" android:background="@drawable/bg_reaction_pill" android:elevation="2dp" android:paddingHorizontal="7dp" android:paddingVertical="2dp" android:textSize="12sp" android:visibility="gone" />
+    <TextView android:id="@+id/tvReaction" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="end" android:layout_marginTop="-7dp" android:layout_marginEnd="8dp" android:background="@drawable/bg_reaction_pill" android:elevation="2dp" android:paddingHorizontal="7dp" android:paddingVertical="2dp" android:textSize="12sp" android:visibility="gone" />
 </LinearLayout>

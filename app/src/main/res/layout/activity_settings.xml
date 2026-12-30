@@ -24,7 +24,7 @@
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="APPEARANCE" android:textColor="@color/accent_green" android:textSize="12sp" android:textStyle="bold" />
 
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/bg_search_box" android:orientation="vertical" android:padding="14dp">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Theme" android:textColor="@color/text_primary" android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Theme" android:textColor="@color/text_sent_primary" android:textSize="15sp" android:textStyle="bold" />
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
                     <TextView android:id="@+id/optDark" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:background="@drawable/bg_chip_active" android:gravity="center" android:text="Dark" android:textColor="@color/chip_text_active" android:textSize="13sp" android:textStyle="bold" />
                     <TextView android:id="@+id/optLight" android:layout_width="0dp" android:layout_height="36dp" android:layout_marginStart="8dp" android:layout_weight="1" android:background="@drawable/bg_chip" android:gravity="center" android:text="Light" android:textColor="@color/text_secondary" android:textSize="13sp" android:textStyle="bold" />
@@ -35,10 +35,10 @@
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="CHAT PREFERENCES" android:textColor="@color/accent_green" android:textSize="12sp" android:textStyle="bold" />
 
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/bg_search_box" android:orientation="vertical" android:padding="14dp">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Message Text Size" android:textColor="@color/text_primary" android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Message Text Size" android:textColor="@color/text_sent_primary" android:textSize="15sp" android:textStyle="bold" />
 
                 <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="end" android:layout_marginTop="10dp" android:background="@drawable/bg_bubble_sent" android:paddingHorizontal="12dp" android:paddingVertical="8dp">
-                    <TextView android:id="@+id/tvPreviewMsg" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Clean &amp; minimal chat preview ✓✓" android:textColor="@color/text_primary" android:textSize="15sp" />
+                    <TextView android:id="@+id/tvPreviewMsg" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Clean &amp; minimal chat preview ✓✓" android:textColor="@color/text_sent_primary" android:textSize="15sp" />
                 </LinearLayout>
 
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="horizontal">
@@ -50,7 +50,7 @@
 
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_search_box" android:gravity="center_vertical" android:orientation="horizontal" android:padding="14dp">
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Enter key sends message" android:textColor="@color/text_primary" android:textSize="15sp" android:textStyle="bold" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Enter key sends message" android:textColor="@color/text_sent_primary" android:textSize="15sp" android:textStyle="bold" />
                     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Pressing Enter sends immediately" android:textColor="@color/text_secondary" android:textSize="12.5sp" />
                 </LinearLayout>
                 <androidx.appcompat.widget.SwitchCompat android:id="@+id/swEnterSend" android:layout_width="wrap_content" android:layout_height="wrap_content" />
@@ -59,7 +59,7 @@
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="ABOUT" android:textColor="@color/accent_green" android:textSize="12sp" android:textStyle="bold" />
 
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/bg_search_box" android:orientation="vertical" android:padding="14dp">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="My Chat · v1.6" android:textColor="@color/text_primary" android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="My Chat · v2.0 (Midnight Aurora)" android:textColor="@color/text_sent_primary" android:textSize="15sp" android:textStyle="bold" />
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Minimal, fast, zero-bloat open-source messaging UI." android:textColor="@color/text_secondary" android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>

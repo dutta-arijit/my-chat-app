@@ -13,9 +13,9 @@
 
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="64dp"
+            android:layout_height="68dp"
             android:background="@color/surface_bar"
-            android:elevation="2dp">
+            android:elevation="1dp">
 
             <LinearLayout
                 android:id="@+id/llHeaderNormal"
@@ -23,38 +23,16 @@
                 android:layout_height="match_parent"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="18dp"
+                android:paddingStart="20dp"
                 android:paddingEnd="10dp">
 
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="My Chat"
-                        android:textColor="@color/text_primary"
-                        android:textSize="21sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Your conversations"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="My Chat" android:textColor="@color/text_primary" android:textSize="23sp" android:textStyle="bold" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Your conversations" android:textColor="@color/text_secondary" android:textSize="12sp" />
                 </LinearLayout>
 
-                <ImageButton
-                    android:id="@+id/btnSettings"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Toggle Theme"
-                    android:src="@drawable/ic_settings" />
+                <ImageButton android:id="@+id/btnSearch" android:layout_width="40dp" android:layout_height="40dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Search" android:src="@drawable/ic_search" />
+                <ImageButton android:id="@+id/btnSettings" android:layout_width="40dp" android:layout_height="40dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Settings" android:src="@drawable/ic_settings" />
             </LinearLayout>
 
             <LinearLayout
@@ -66,74 +44,71 @@
                 android:paddingHorizontal="6dp"
                 android:visibility="gone">
 
-                <ImageButton android:id="@+id/btnCancelSelect" android:layout_width="42dp" android:layout_height="42dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Cancel" android:src="@drawable/ic_back" />
+                <ImageButton android:id="@+id/btnCancelSelect" android:layout_width="42dp" android:layout_height="42dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_back" />
                 <TextView android:id="@+id/tvSelectCount" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:textColor="@color/text_primary" android:textSize="17sp" android:textStyle="bold" />
-                <ImageButton android:id="@+id/btnSelPin" android:layout_width="40dp" android:layout_height="40dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Pin" android:src="@drawable/ic_pin" />
-                <ImageButton android:id="@+id/btnSelMute" android:layout_width="40dp" android:layout_height="40dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Mute" android:src="@drawable/ic_mute" />
-                <ImageButton android:id="@+id/btnSelArchive" android:layout_width="40dp" android:layout_height="40dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Archive" android:src="@drawable/ic_archive" />
-                <ImageButton android:id="@+id/btnSelDelete" android:layout_width="40dp" android:layout_height="40dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Delete" android:src="@drawable/ic_delete" />
+                <ImageButton android:id="@+id/btnSelPin" android:layout_width="40dp" android:layout_height="40dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_pin" />
+                <ImageButton android:id="@+id/btnSelMute" android:layout_width="40dp" android:layout_height="40dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_mute" />
+                <ImageButton android:id="@+id/btnSelArchive" android:layout_width="40dp" android:layout_height="40dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_archive" />
+                <ImageButton android:id="@+id/btnSelDelete" android:layout_width="40dp" android:layout_height="40dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_delete" />
             </LinearLayout>
         </FrameLayout>
 
         <LinearLayout
-            android:id="@+id/llSearchAndFilters"
+            android:id="@+id/llSearchWrap"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_glass_pill"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:visibility="gone">
+
+            <ImageView android:layout_width="17dp" android:layout_height="17dp" android:src="@drawable/ic_search" />
+            <EditText android:id="@+id/etSearch" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="9dp" android:layout_weight="1" android:background="@android:color/transparent" android:hint="Search people or messages..." android:imeOptions="actionSearch" android:inputType="text" android:singleLine="true" android:textColor="@color/text_primary" android:textColorHint="@color/text_secondary" android:textSize="14sp" />
+            <ImageButton android:id="@+id/btnCloseSearch" android:layout_width="30dp" android:layout_height="30dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_close" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/llFilterRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="10dp">
 
-            <LinearLayout
-                android:id="@+id/llSearchWrap"
-                android:layout_width="match_parent"
-                android:layout_height="42dp"
-                android:layout_marginHorizontal="16dp"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/bg_search_box"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingHorizontal="12dp">
+            <TextView android:id="@+id/chipAll" android:layout_width="wrap_content" android:layout_height="32dp" android:background="@drawable/bg_chip_active" android:gravity="center" android:paddingHorizontal="16dp" android:text="All" android:textColor="@color/chip_text_active" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/chipUnread" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginStart="8dp" android:background="@drawable/bg_chip" android:gravity="center" android:paddingHorizontal="16dp" android:text="Unread" android:textColor="@color/text_secondary" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/chipGroups" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginStart="8dp" android:background="@drawable/bg_chip" android:gravity="center" android:paddingHorizontal="16dp" android:text="Groups" android:textColor="@color/text_secondary" android:textSize="13sp" android:textStyle="bold" />
+        </LinearLayout>
 
-                <ImageView android:layout_width="18dp" android:layout_height="18dp" android:contentDescription="Search" android:src="@drawable/ic_search" />
-                <EditText
-                    android:id="@+id/etSearch"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginStart="10dp"
-                    android:layout_weight="1"
-                    android:background="@android:color/transparent"
-                    android:hint="Search messages or people"
-                    android:imeOptions="actionSearch"
-                    android:inputType="text"
-                    android:singleLine="true"
-                    android:textColor="@color/text_primary"
-                    android:textColorHint="@color/text_secondary"
-                    android:textSize="14sp" />
-                <ImageButton android:id="@+id/btnClearSearch" android:layout_width="30dp" android:layout_height="30dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Clear" android:src="@drawable/ic_close" android:visibility="gone" />
-            </LinearLayout>
+        <LinearLayout
+            android:id="@+id/llArchivedBar"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_glass_tile"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:visibility="gone">
 
-            <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none">
-                <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingHorizontal="16dp" android:paddingVertical="9dp">
-                    <TextView android:id="@+id/chipAll" android:layout_width="wrap_content" android:layout_height="31dp" android:background="@drawable/bg_chip_active" android:gravity="center" android:paddingHorizontal="15dp" android:text="All" android:textColor="@color/chip_text_active" android:textSize="13sp" android:textStyle="bold" />
-                    <TextView android:id="@+id/chipUnread" android:layout_width="wrap_content" android:layout_height="31dp" android:layout_marginStart="8dp" android:background="@drawable/bg_chip" android:gravity="center" android:paddingHorizontal="15dp" android:text="Unread" android:textColor="@color/text_secondary" android:textSize="13sp" android:textStyle="bold" />
-                    <TextView android:id="@+id/chipPersonal" android:layout_width="wrap_content" android:layout_height="31dp" android:layout_marginStart="8dp" android:background="@drawable/bg_chip" android:gravity="center" android:paddingHorizontal="15dp" android:text="Personal" android:textColor="@color/text_secondary" android:textSize="13sp" android:textStyle="bold" />
-                    <TextView android:id="@+id/chipGroups" android:layout_width="wrap_content" android:layout_height="31dp" android:layout_marginStart="8dp" android:background="@drawable/bg_chip" android:gravity="center" android:paddingHorizontal="15dp" android:text="Groups" android:textColor="@color/text_secondary" android:textSize="13sp" android:textStyle="bold" />
-                    <TextView android:id="@+id/chipArchived" android:layout_width="wrap_content" android:layout_height="31dp" android:layout_marginStart="8dp" android:background="@drawable/bg_chip" android:gravity="center" android:paddingHorizontal="15dp" android:text="Archived" android:textColor="@color/text_secondary" android:textSize="13sp" android:textStyle="bold" />
-                </LinearLayout>
-            </HorizontalScrollView>
+            <ImageView android:layout_width="17dp" android:layout_height="17dp" android:src="@drawable/ic_archive" />
+            <TextView android:id="@+id/tvArchivedLabel" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:text="Archived" android:textColor="@color/text_primary" android:textSize="13.5sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tvArchivedCount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/accent_blue" android:textSize="12.5sp" android:textStyle="bold" />
         </LinearLayout>
 
         <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
             <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvChats" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:paddingBottom="88dp" />
 
-            <LinearLayout
-                android:id="@+id/llEmpty"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:padding="24dp"
-                android:visibility="gone">
-                <TextView android:id="@+id/tvEmptyIcon" android:layout_width="54dp" android:layout_height="54dp" android:background="@drawable/bg_avatar" android:gravity="center" android:text="💬" android:textSize="22sp" />
+            <LinearLayout android:id="@+id/llEmpty" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:gravity="center" android:orientation="vertical" android:padding="24dp" android:visibility="gone">
+                <TextView android:id="@+id/tvEmptyIcon" android:layout_width="54dp" android:layout_height="54dp" android:background="@drawable/bg_circle_glass" android:gravity="center" android:text="💬" android:textSize="22sp" />
                 <TextView android:id="@+id/tvEmptyTitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="No conversations" android:textColor="@color/text_primary" android:textSize="16sp" android:textStyle="bold" />
                 <TextView android:id="@+id/tvEmptySub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center" android:text="Tap + to start a new chat" android:textColor="@color/text_secondary" android:textSize="13sp" />
             </LinearLayout>

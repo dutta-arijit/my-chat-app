@@ -79,7 +79,7 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.ChatViewHolder
         if (chat.unreadCount > 0) {
             h.tvUnreadBadge.setVisibility(View.VISIBLE);
             h.tvUnreadBadge.setText(String.valueOf(chat.unreadCount));
-            h.tvTime.setTextColor(ContextCompat.getColor(ctx, R.color.accent_green));
+            h.tvTime.setTextColor(ContextCompat.getColor(ctx, R.color.accent_blue));
             if (!hasDraft) {
                 h.tvLastMsg.setTextColor(ContextCompat.getColor(ctx, R.color.text_primary));
                 h.tvLastMsg.setTypeface(null, Typeface.BOLD);
